@@ -647,3 +647,31 @@ def test_retention_checks_widest_row_group_before_scanning_properties(
     assert calls == (["nodes"] if small_groups else ["edges", "nodes"])
     assert_frame_equal(result._nodes, expected._nodes)
     assert_frame_equal(result._edges, expected._edges)
+
+
+def test_certificate_avoids_copying_whole_column_chunks_into_python(tmp_path, monkeypatch, prepare_graph):
+    from io import BufferedReader
+    from graphistry.compute.gfql.lazy.engine.polars import parquet_source
+
+    nodes, edges = tmp_path / "nodes.parquet", tmp_path / "edges.parquet"
+    pl.DataFrame({"id": [0, 1]}).write_parquet(nodes)
+    ids = range(65_536)
+    _write_edges(pl.DataFrame({"src": ids, "dst": [1] * len(ids), "eid": ids}),
+                 edges, use_dictionary=False, compression="NONE")
+    read = parquet_source._ParquetRead((nodes,), (edges,), "id", "src", "dst", "eid")
+    monkeypatch.setattr(parquet_source, "_BATCH_BYTES", 65_536)
+    original = Path.open
+
+    class CheckedReader(BufferedReader):
+        def read(self, size=-1):
+            assert 0 <= size <= 65_536, f"Copied a {size}-byte Parquet input into Python"
+            return super().read(size)
+
+    def open_file(path, mode="r", *args, **kwargs):
+        if path == edges and mode == "rb":
+            return CheckedReader(original(path, mode, buffering=0))
+        return original(path, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_file)
+    graph = prepare_graph(read)
+    assert _hop(graph, hops=1)._edges["eid"].to_list() == [0]
