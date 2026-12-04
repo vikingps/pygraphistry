@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import CancelledError
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from functools import reduce
 from operator import or_
@@ -18,7 +19,8 @@ from graphistry.compute.util.generate_safe_column_name import generate_safe_colu
 
 from .membership import id_set, is_in_ids
 from .nan_clean import _pl_nan_to_null
-from .parquet_source import _bound_parquet, _EdgeCertificate, _scan_files
+from .prepared_csr import _MappedCSR
+from .parquet_source import _bound_parquet, _EdgeCertificate, _fixed_row_bytes, _scan_files
 
 if TYPE_CHECKING:
     import polars as pl
@@ -178,6 +180,7 @@ def _edge_retention(
 def _visit(
     nodes: "pl.LazyFrame", edges: "pl.LazyFrame", keys: tuple[str, str, str, str], edge_dtype: "pl.DataType",
     seeds: "pl.Series", hops: int, limits: HopLimits, deadline: float, retention: Optional[_EdgeRetention] = None,
+    csr: Optional[_MappedCSR] = None,
 ) -> tuple["pl.Series", "pl.Series"]:
     import polars as pl
 
@@ -185,15 +188,37 @@ def _visit(
     visited = seeds.clear()
     frontier = _lookup_nodes(nodes, node, seeds, limits, deadline) if len(seeds) else seeds
     edge_ids = pl.Series(edge, [], dtype=edge_dtype)
+    ordinal = retention.ordinal if retention is not None else generate_safe_column_name_from("parquet_row", keys)
     for step in range(hops):
         if frontier.is_empty():
             break
-        predicate = _frontier_predicate(src, frontier) & pl.col(dst).is_not_null()
-        candidates = retention.candidates(predicate, limits, deadline) if retention is not None else None
+        _check_running(limits, deadline)
+        candidates = None
+        if csr is not None:
+            from graphistry.compute.gfql.index.api import record_fast_path_decision
+
+            workspace = min(limits.max_result_bytes, 256 << 20)
+            if retention is not None:
+                workspace = min(workspace, retention.remaining_rows * 96)
+            candidates = csr.gather(frontier, (src, dst, edge), ordinal, limits, workspace)
+            record_fast_path_decision(path="prepared_parquet_csr", served=candidates is not None,
+                                      reason="gather" if candidates is not None else "scan", engine="polars")
+            _check_running(limits, deadline)
+            if candidates is None:
+                csr = None
+                if retention is not None:
+                    retention.parts.clear()
+                    retention.remaining_rows = 0
+                    retention = None
         if candidates is None:
-            retention = None
-            candidates = _bounded_scan(edges.filter(predicate).select(src, dst, edge),
-                                       limits.max_edges, "max_edges in frontier scan", limits, deadline)
+            predicate = _frontier_predicate(src, frontier) & pl.col(dst).is_not_null()
+            candidates = retention.candidates(predicate, limits, deadline) if retention is not None else None
+            if candidates is None:
+                retention = None
+                candidates = _bounded_scan(
+                    edges.filter(predicate).select(src, dst, edge), limits.max_edges,
+                    "max_edges in frontier scan", limits, deadline,
+                )
         if candidates.is_empty():
             break
         destinations = _lookup_nodes(nodes, node, candidates[dst].unique(), limits, deadline)
@@ -280,20 +305,37 @@ def _hop_parquet_in_scope(
     if certificate is not None:
         certificate.check_source()
         _check_running(limits, deadline)
+    index = bound.csr if bound is not None and g._gfql_index_policy == "use" else None
+    if index is not None:
+        index.check_source()
+        _check_running(limits, deadline)
     node_schema = nodes.collect_schema()
     _check_running(limits, deadline)
     edge_schema = edges.collect_schema()
     _check_running(limits, deadline)
     _validate_keys(node_schema, edge_schema, seeds.schema, node, src, dst, edge)
-    retention = _edge_retention(certificate, edge_schema, max_slice, limits) if certificate is not None else None
+    retention = None
+    row_bytes = 0
+    if index is not None and len(edge_schema) == 3:
+        row_bytes = _fixed_row_bytes(edge_schema)
+        capacity = min(limits.max_result_bytes, 256 << 20) // 96
+        if capacity:
+            retention = _EdgeRetention(edges, generate_safe_column_name_from("parquet_row", edge_schema.names()), capacity)
+    elif index is None and certificate is not None:
+        retention = _edge_retention(certificate, edge_schema, max_slice, limits)
+        row_bytes = certificate.row_bytes
     try:
-        node_ids, edge_ids = _visit(
-            nodes, edges, (node, src, dst, edge), edge_schema[edge], seeds[node].drop_nulls().unique(), hops, limits,
-            deadline, retention,
-        )
+        mapping = index.mapped() if index is not None else nullcontext(None)
+        with mapping as csr:
+            node_ids, edge_ids = _visit(
+                nodes, edges, (node, src, dst, edge), edge_schema[edge], seeds[node].drop_nulls().unique(), hops,
+                limits, deadline, retention, csr,
+            )
         retained = retention is not None and retention.remaining_rows > 0
         if retention is not None and retained:
             out_edges = retention.finish(edge_schema, limits, deadline)
+            if index is not None:
+                out_edges = out_edges.select(edge_schema.names())
         else:
             out_edges = _rehydrate(edges, edge_schema, edge, edge_ids, limits, deadline)
     finally:
@@ -305,7 +347,7 @@ def _hop_parquet_in_scope(
     out_nodes = _rehydrate(nodes, node_schema, node, node_ids, limits, deadline)
     node_bytes = out_nodes.estimated_size()
     # Native chunk layout can affect estimated_size() at the result byte boundary.
-    if retained and certificate is not None and node_bytes + out_edges.height * certificate.row_bytes > limits.max_result_bytes:
+    if retained and node_bytes + out_edges.height * row_bytes > limits.max_result_bytes:
         del out_edges
         out_edges = _rehydrate(edges, edge_schema, edge, edge_ids, limits, deadline)
         edge_bytes = out_edges.estimated_size()
@@ -313,6 +355,8 @@ def _hop_parquet_in_scope(
         raise HopLimitError("Parquet hop exceeded max_result_bytes in node rehydration")
     _check_running(limits, deadline)
     result = g.nodes(out_nodes, node).edges(out_edges, src, dst, edge=edge)
+    if index is not None:
+        index.check_source()
     if certificate is not None:
         certificate.check_source()
     _check_running(limits, deadline)

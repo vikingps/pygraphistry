@@ -2,7 +2,7 @@
 from contextlib import contextmanager
 from typing import Iterable, Iterator, List, Tuple
 
-ROUTES = ("polars-point-rows", "point-rows", "native-fast", "polars-single-node", "polars-seeded", "polars-plain", "index-hop", "indexed-kernel", "polars-bindings-select", "cypher-fast", "cross-alias-or", "binding-limit", "bindings-skip-traversal")
+ROUTES = ("polars-point-rows", "point-rows", "native-fast", "polars-single-node", "polars-seeded", "polars-plain", "index-hop", "indexed-kernel", "polars-bindings-select", "cypher-fast", "cross-alias-or", "binding-limit", "bindings-skip-traversal", "prepared-parquet-csr")
 
 
 def _none(*a, **k):
@@ -22,6 +22,9 @@ def _targets(routes: Iterable[str]) -> List[Tuple[object, str]]:
     unknown = routes - set(ROUTES)
     assert not unknown, f"unknown route(s) {sorted(unknown)}; known: {ROUTES}"
     out: List[Tuple[object, str]] = []
+    if "prepared-parquet-csr" in routes:
+        from graphistry.compute.gfql.lazy.engine.polars.prepared_csr import _MappedCSR
+        out.append((_MappedCSR, "gather"))
     if "polars-point-rows" in routes:
         out.append((pchain, "_try_point_rows_polars"))
     if "point-rows" in routes:
