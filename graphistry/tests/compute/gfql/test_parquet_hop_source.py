@@ -675,3 +675,31 @@ def test_certificate_avoids_copying_whole_column_chunks_into_python(tmp_path, mo
     monkeypatch.setattr(Path, "open", open_file)
     graph = prepare_graph(read)
     assert _hop(graph, hops=1)._edges["eid"].to_list() == [0]
+
+
+@pytest.mark.parametrize("layout", ["ordered", "overlapping", "missing_stats"])
+def test_sparse_prepared_hop_limits_wide_scans(tmp_path, monkeypatch, prepare_graph, layout):
+    from polars.testing import assert_frame_equal
+    from graphistry.compute.gfql.lazy.engine.polars.parquet_source import _ParquetRead
+
+    nodes, first, second = (tmp_path / name for name in ("nodes.parquet", "z.parquet", "a.parquet"))
+    pl.DataFrame({"id": [1, 0]}).write_parquet(nodes)
+    rows = max(512, 32 * pl.thread_pool_size())
+    sources = list(range(rows))
+    if layout == "overlapping":
+        sources = sources[::2] + sources[1::2]
+    edges = pl.DataFrame({"src": sources, "dst": [1] * rows, "eid": range(rows, 0, -1),
+                          "weight": range(rows), "count": range(rows)})
+    for part, file in ((edges.head(rows // 2), first), (edges.tail(rows // 2), second)):
+        _write_edges(part, file, row_group_size=4, write_statistics=layout != "missing_stats")
+    read = _ParquetRead((nodes,), (first, second), "id", "src", "dst", "eid")
+    expected = _hop(_ordinary(read), hops=1)
+    graph = prepare_graph(read)
+    calls = _rehydration_calls(graph, monkeypatch)
+    for limit, retained in ((max(8192, 512 * pl.thread_pool_size()), layout == "ordered" or pl.__version__ == "2.1.0"),
+                            (rows * 64, True)):
+        calls.clear()
+        result = _hop(graph, hops=1, limits=HopLimits(max_result_bytes=limit))
+        assert calls == (["nodes"] if retained else ["edges", "nodes"])
+        assert_frame_equal(result._edges, expected._edges)
+        assert_frame_equal(result._nodes, expected._nodes)
