@@ -152,12 +152,16 @@ def _edge_retention(
         raise ValueError("Parquet edge schema does not match the prepared edge certificate")
     if certificate.edge_rows >= max_ordinal:
         return None
+    budget = min(limits.max_result_bytes, 256 << 20)
+    # Older readers can fetch every projected property even for a handful of hits.
+    if pl.__version__ != "2.1.0" and certificate.unclustered_property_bytes > budget:
+        return None
     indexed_row = certificate.row_bytes + 8
     candidate_and_matched = 2 * indexed_row + 2
     concat_and_sorted = 2 * indexed_row + 2 * 8
     # The reader can decode whole row groups before applying the filter and slice.
     decode_rows = min(certificate.edge_rows, certificate.largest_group_rows * pl.thread_pool_size())
-    workspace = min(limits.max_result_bytes, 256 << 20) - decode_rows * indexed_row
+    workspace = budget - decode_rows * indexed_row
     capacity = workspace // (candidate_and_matched + concat_and_sorted)
     if capacity < 2:
         return None
