@@ -34,8 +34,10 @@ def _check_running(limits: HopLimits, deadline: float) -> None:
 def _collect_rows(
     plan: "pl.LazyFrame", rows: int, limits: HopLimits, deadline: float,
 ) -> "pl.DataFrame":
+    from graphistry.compute.gfql.lazy import collect_cpu
+
     _check_running(limits, deadline)
-    result = plan.limit(rows).collect(engine="streaming")
+    result = collect_cpu(plan.limit(rows))
     _check_running(limits, deadline)
     return result
 
@@ -60,10 +62,15 @@ def _scan_membership(key: str, ids: "pl.Series") -> "pl.Expr":
     )
 
 
+# Keep one comparison per ID within the tested sparse frontier sizes.
+_MAX_SPARSE_FRONTIER = 16
+
+
 def _frontier_predicate(key: str, ids: "pl.Series") -> "pl.Expr":
     import polars as pl
 
-    if len(ids) > 16:
+    # Unclustered scans can exceed the baseline memory envelope on older readers.
+    if pl.__version__ != "2.1.0" or not 0 < len(ids) <= _MAX_SPARSE_FRONTIER or ids.null_count():
         return _scan_membership(key, ids)
     column = pl.col(key)
     if column.meta.has_multiple_outputs():
@@ -213,6 +220,15 @@ def _rehydrate(
 
 
 def hop_parquet(
+    g: Plottable, seeds: Optional[DataFrameT], hops: Optional[int], limits: HopLimits,
+) -> Plottable:
+    from graphistry.compute.gfql.lazy import CollectProfile, collect_profile_mode
+
+    with collect_profile_mode(CollectProfile.OUT_OF_CORE):
+        return _hop_parquet_in_scope(g, seeds, hops, limits)
+
+
+def _hop_parquet_in_scope(
     g: Plottable, seeds: Optional[DataFrameT], hops: Optional[int], limits: HopLimits,
 ) -> Plottable:
     try:
