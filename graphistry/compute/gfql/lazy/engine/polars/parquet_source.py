@@ -12,7 +12,8 @@ from graphistry.Plottable import Plottable
 
 if TYPE_CHECKING:
     import polars as pl
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
+    from .prepared_csr import _PreparedCSR
     from pyarrow import RecordBatch
     from pyarrow.parquet import ParquetFile
 
@@ -90,7 +91,8 @@ def _fixed_row_bytes(schema: "pl.Schema") -> int:
 
 
 def _checked_group_batches(
-    parquet: "ParquetFile", group: int, keys: tuple[int, int, int], batch_rows: int,
+    parquet: "ParquetFile", group: int, keys: tuple[int, ...], batch_rows: int,
+    columns: Optional[list[str]] = None,
 ) -> "Iterator[RecordBatch]":
     import pyarrow.compute as pc
 
@@ -101,12 +103,12 @@ def _checked_group_batches(
     statistics = [chunk.statistics for chunk in chunks]
     nulls = [0] * len(keys)
     rows = 0
-    for batch in parquet.iter_batches(row_groups=[group], batch_size=batch_rows, use_threads=False):
+    for batch in parquet.iter_batches(row_groups=[group], batch_size=batch_rows, use_threads=False, columns=columns):
         rows += batch.num_rows
         for index, (key, stats) in enumerate(zip(keys, statistics)):
             if stats is None:
                 continue
-            array = batch.column(key)
+            array = batch.column(key if columns is None else batch.schema.get_field_index(chunks[index].path_in_schema))
             nulls[index] += array.null_count
             if stats.has_min_max and array.null_count < len(array):
                 bounds = pc.min_max(array).as_py()
@@ -120,14 +122,18 @@ def _checked_group_batches(
         raise ValueError("Parquet edge row-group counts disagree with decoded rows")
 
 
-def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int) -> tuple[int, int, bool]:
+def _verify_edge_files(
+    read: _ParquetRead, schema: "pl.Schema", batch_rows: int,
+    consume_topology: Optional["Callable[[RecordBatch], None]"] = None,
+) -> tuple[int, int, bool]:
     import numpy as np
     import polars as pl
     import pyarrow as pa
     import pyarrow.parquet as pq
 
     dtype = schema[read.edge]
-    ids_type = {pl.Int32: np.int32, pl.UInt32: np.uint32, pl.Int64: np.int64, pl.UInt64: np.uint64}[dtype]
+    integers = {pl.Int32: np.int32, pl.UInt32: np.uint32, pl.Int64: np.int64, pl.UInt64: np.uint64}
+    ids_type = integers[dtype]
     rows = sum(pq.read_metadata(path).num_rows for path in read.edge_files)
     ids = np.empty(rows, dtype=ids_type) if rows * np.dtype(ids_type).itemsize <= _UNORDERED_ID_BYTES else None
     key_indices = (schema.names().index(read.source), schema.names().index(read.destination),
@@ -137,10 +143,19 @@ def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int)
     source_ranges_ordered = True
     previous_source_max: Optional[int] = None
     previous = None
+    columns = None if consume_topology is None else [read.source, read.destination, read.edge]
     for path in read.edge_files:
         with pq.ParquetFile(path, memory_map=True) as parquet:
-            empty = pl.from_arrow(pa.Table.from_batches([], schema=parquet.schema_arrow))
-            if empty.schema != schema or empty.columns != schema.names():
+            if columns is None:
+                native_schema = pl.from_arrow(pa.Table.from_batches([], schema=parquet.schema_arrow)).schema
+            else:
+                native_schema = _scan_files((path,)).collect_schema()
+                if parquet.schema.names != schema.names():
+                    raise ValueError("Prepared CSR requires consistent physical topology columns")
+                for key in columns:
+                    if not parquet.schema_arrow.field(key).type.equals(pa.from_numpy_dtype(integers[schema[key]])):
+                        raise ValueError("Prepared CSR requires matching native and Arrow topology types")
+            if tuple(native_schema.items()) != tuple(schema.items()):
                 raise ValueError("Parquet edge files require identical ordered schemas")
             for group in range(parquet.num_row_groups):
                 metadata = parquet.metadata.row_group(group)
@@ -152,10 +167,10 @@ def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int)
                     else:
                         source_ranges_ordered = previous_source_max is None or previous_source_max <= bounds.min
                         previous_source_max = bounds.max
-                for batch in _checked_group_batches(parquet, group, key_indices, batch_rows):
+                for batch in _checked_group_batches(parquet, group, key_indices, batch_rows, columns):
                     if not batch.num_rows:
                         continue
-                    identity = batch.column(key_indices[-1])
+                    identity = batch.column(batch.schema.get_field_index(read.edge))
                     if identity.null_count:
                         raise ValueError("Parquet edge preparation requires non-null edge identities")
                     values = identity.to_numpy()
@@ -169,6 +184,8 @@ def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int)
                         raise ValueError("Large Parquet edge sources require strictly increasing edge identities")
                     previous = int(values[-1])
                     offset = end
+                    if consume_topology is not None:
+                        consume_topology(batch)
     if offset != rows:
         raise ValueError("Parquet edge row counts changed during preparation")
     if ids is not None:
@@ -251,6 +268,7 @@ class _BoundParquetRead:
     nodes: "pl.LazyFrame"
     edges: "pl.LazyFrame"
     certificate: Optional[_EdgeCertificate]
+    csr: Optional["_PreparedCSR"] = None
 
     def __reduce__(self) -> tuple[type[_BoundParquetRead], tuple[_ParquetRead, pl.LazyFrame, pl.LazyFrame, None]]:
         return type(self), (self.read, self.nodes, self.edges, None)
@@ -262,18 +280,26 @@ class _BoundParquetRead:
         )
 
 
-def _bind_parquet(graph: Plottable, read: _ParquetRead, certificate: Optional[_EdgeCertificate] = None) -> Plottable:
+def _bind_parquet(
+    graph: Plottable, read: _ParquetRead, certificate: Optional[_EdgeCertificate] = None, *,
+    csr: Optional["_PreparedCSR"] = None,
+) -> Plottable:
     from graphistry.PlotterBase import PlotterBase
 
     if certificate is not None and (type(certificate) is not _EdgeCertificate or not certificate.read.same_source(read)):
         raise ValueError("Parquet edge certificate must be prepared for this ordered source and bindings")
+    if csr is not None:
+        from .prepared_csr import _PreparedCSR
+
+        if type(csr) is not _PreparedCSR or not csr.read.same_source(read):
+            raise ValueError("Prepared CSR must be verified for this ordered source and bindings")
     for path in (*read.node_files, *read.edge_files):
         _regular_file_stat(path)
     nodes, edges = _scan_files(read.node_files), _scan_files(read.edge_files)
     bound = graph.nodes(nodes, read.node).edges(edges, read.source, read.destination, read.edge)
     if not isinstance(bound, PlotterBase):
         raise TypeError("Declarative Parquet reads require a Graphistry plotter")
-    bound._gfql_parquet_read = _BoundParquetRead(read, nodes, edges, certificate)
+    bound._gfql_parquet_read = _BoundParquetRead(read, nodes, edges, certificate, csr)
     return bound
 
 
