@@ -136,8 +136,7 @@ def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int)
     largest_group_rows = 0
     previous = None
     for path in read.edge_files:
-        with path.open("rb") as file:
-            parquet = pq.ParquetFile(file)
+        with pq.ParquetFile(path, memory_map=True) as parquet:
             empty = pl.from_arrow(pa.Table.from_batches([], schema=parquet.schema_arrow))
             if empty.schema != schema or empty.columns != schema.names():
                 raise ValueError("Parquet edge files require identical ordered schemas")
