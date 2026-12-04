@@ -146,6 +146,8 @@ class _EdgeRetention:
 def _edge_retention(
     certificate: _EdgeCertificate, schema: "pl.Schema", max_ordinal: int, limits: HopLimits,
 ) -> Optional[_EdgeRetention]:
+    import polars as pl
+
     if certificate.schema != tuple(schema.items()):
         raise ValueError("Parquet edge schema does not match the prepared edge certificate")
     if certificate.edge_rows >= max_ordinal:
@@ -153,7 +155,10 @@ def _edge_retention(
     indexed_row = certificate.row_bytes + 8
     candidate_and_matched = 2 * indexed_row + 2
     concat_and_sorted = 2 * indexed_row + 2 * 8
-    capacity = min(limits.max_result_bytes, 256 << 20) // (candidate_and_matched + concat_and_sorted)
+    # The reader can decode whole row groups before applying the filter and slice.
+    decode_rows = min(certificate.edge_rows, certificate.largest_group_rows * pl.thread_pool_size())
+    workspace = min(limits.max_result_bytes, 256 << 20) - decode_rows * indexed_row
+    capacity = workspace // (candidate_and_matched + concat_and_sorted)
     if capacity < 2:
         return None
     ordinal = generate_safe_column_name_from("parquet_row", schema.names())

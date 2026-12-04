@@ -397,7 +397,7 @@ def test_prepared_hop_uses_ordinary_bounded_fallback(ordered_source, monkeypatch
         monkeypatch.setattr(hop_parquet._EdgeRetention, "candidates", record)
     expected = _hop(_ordinary(ordered_source))
     calls = _rehydration_calls(graph, monkeypatch)
-    limits = HopLimits(max_result_bytes=640) if fallback == "capacity" else HopLimits()
+    limits = HopLimits(max_result_bytes=845) if fallback == "capacity" else HopLimits()
     result = _hop(graph, limits=limits)
     assert calls == ["edges", "nodes"]
     if fallback == "capacity":
@@ -612,3 +612,38 @@ def test_inherited_proof_cannot_authorize_a_query_in_another_process(ordered_sou
         with pytest.raises(ValueError):
             _hop(graph)
     assert _hop(graph)._edges["key"].to_list() == [70, 30, 60, 10]
+
+
+@pytest.mark.parametrize("small_groups", [True, False])
+def test_retention_checks_widest_row_group_before_scanning_properties(
+    tmp_path, monkeypatch, prepare_graph, small_groups,
+):
+    from polars.testing import assert_frame_equal
+    from graphistry.compute.gfql.lazy.engine.polars import hop_parquet
+    from graphistry.compute.gfql.lazy.engine.polars.parquet_source import _ParquetRead
+
+    node_file, first, second = (tmp_path / name for name in ("nodes.parquet", "a.parquet", "b.parquet"))
+    pl.DataFrame({"id": [1, 0]}).write_parquet(node_file)
+    rows = max(512, 16 * pl.thread_pool_size())
+    data = pl.DataFrame({"src": [0, 0] + [2] * (rows - 2), "dst": [1, 99] + [1] * (rows - 2), "eid": range(rows),
+                         **{f"p{i}": [i] * rows for i in range(8)}})
+    _write_edges(data.head(1), first)
+    _write_edges(data.slice(1), second, row_group_size=4 if small_groups else rows)
+    read = _ParquetRead((node_file,), (first, second), "id", "src", "dst", "eid")
+    limits = HopLimits(max_result_bytes=max(16_384, 512 * pl.thread_pool_size()))
+    expected = _hop(_ordinary(read), limits=limits)
+    graph = prepare_graph(read)
+    calls = _rehydration_calls(graph, monkeypatch)
+    attempts = []
+    candidates = hop_parquet._EdgeRetention.candidates
+
+    def record(*args, **kwargs):
+        attempts.append(True)
+        return candidates(*args, **kwargs)
+
+    monkeypatch.setattr(hop_parquet._EdgeRetention, "candidates", record)
+    result = _hop(graph, limits=limits)
+    assert bool(attempts) == small_groups
+    assert calls == (["nodes"] if small_groups else ["edges", "nodes"])
+    assert_frame_equal(result._nodes, expected._nodes)
+    assert_frame_equal(result._edges, expected._edges)
