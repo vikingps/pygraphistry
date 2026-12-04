@@ -104,3 +104,27 @@ no partial graph and leaves the input bindings intact.
 .. autoclass:: graphistry.compute.gfql.hop_limits.HopLimits
 
 .. autoclass:: graphistry.compute.gfql.hop_limits.HopLimitError
+
+Prepared forward adjacency
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The internal Parquet reader can attach a global compressed sparse row (CSR)
+index for forward hops. A prepared hop reads outgoing edges by source ID and
+returns them in the original file order. When a gather exceeds its workspace
+allowance, the hop continues with a bounded scan. Node properties and uncovered
+edge properties still use the native reader. Ordinary LazyFrame inputs use
+bounded scans.
+
+Preparation requires PyArrow 14.0.1 or newer, flat schemas, unique non-null
+node and edge IDs, and endpoints present in the node files. Edge ID and
+endpoint columns must omit Parquet page indexes. Large sources require edges
+ordered by source and strictly increasing edge IDs when their respective
+sorting buffers would exceed the preparation allowance. Preparation holds
+node-sized arrays in memory and writes the index to a new directory.
+
+Keep the ordered Parquet files and index files immutable from preparation
+through the last query. Open the index with the digest from the trusted
+builder. Opening reads and verifies the entire index. Each query checks file
+metadata and owns its read-only mappings. A detected change raises an error.
+Metadata can miss in-place writes. Graph copies can share the index while
+their frames and topology bindings match.
