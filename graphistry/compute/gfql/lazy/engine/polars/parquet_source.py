@@ -120,7 +120,7 @@ def _checked_group_batches(
         raise ValueError("Parquet edge row-group counts disagree with decoded rows")
 
 
-def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int) -> int:
+def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int) -> tuple[int, int]:
     import numpy as np
     import polars as pl
     import pyarrow as pa
@@ -133,6 +133,7 @@ def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int)
     key_indices = (schema.names().index(read.source), schema.names().index(read.destination),
                    schema.names().index(read.edge))
     offset = 0
+    largest_group_rows = 0
     previous = None
     for path in read.edge_files:
         with path.open("rb") as file:
@@ -141,6 +142,7 @@ def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int)
             if empty.schema != schema or empty.columns != schema.names():
                 raise ValueError("Parquet edge files require identical ordered schemas")
             for group in range(parquet.num_row_groups):
+                largest_group_rows = max(largest_group_rows, parquet.metadata.row_group(group).num_rows)
                 for batch in _checked_group_batches(parquet, group, key_indices, batch_rows):
                     if not batch.num_rows:
                         continue
@@ -164,7 +166,7 @@ def _verify_edge_files(read: _ParquetRead, schema: "pl.Schema", batch_rows: int)
         ids.sort()
         if np.any(ids[1:] == ids[:-1]):
             raise ValueError("Parquet edge preparation requires unique edge identities")
-    return rows
+    return rows, largest_group_rows
 
 
 @dataclass(frozen=True, init=False)
@@ -181,6 +183,7 @@ class _EdgeCertificate:
     stamps: tuple[_FileStamp, ...]
     schema: tuple[tuple[str, "pl.DataType"], ...]
     edge_rows: int
+    largest_group_rows: int
     row_bytes: int
 
     def __init__(self, read: _ParquetRead) -> None:
@@ -206,7 +209,7 @@ class _EdgeCertificate:
         batch_rows = min(_BATCH_ROWS, _BATCH_BYTES // row_bytes)
         if batch_rows == 0:
             raise ValueError("Parquet edge row exceeds the preparation batch allowance")
-        edge_rows = _verify_edge_files(read, schema, batch_rows)
+        edge_rows, largest_group_rows = _verify_edge_files(read, schema, batch_rows)
         if _file_stamps(read) != stamps:
             raise ValueError("Parquet source changed during edge preparation")
         object.__setattr__(self, "read", read)
@@ -214,6 +217,7 @@ class _EdgeCertificate:
         object.__setattr__(self, "stamps", stamps)
         object.__setattr__(self, "schema", tuple(schema.items()))
         object.__setattr__(self, "edge_rows", edge_rows)
+        object.__setattr__(self, "largest_group_rows", largest_group_rows)
         object.__setattr__(self, "row_bytes", row_bytes)
 
     def __getstate__(self) -> NoReturn:
