@@ -318,3 +318,140 @@ def test_large_unsorted_source_declines_before_publication(tmp_path, monkeypatch
     with pytest.raises(ValueError, match="ordered by source"):
         _prepare(read)
     assert not (tmp_path / "index").exists()
+
+
+@pytest.mark.parametrize("dtype,low", [
+    (pl.Int32, -(2**31)), (pl.Int64, -(2**63)), (pl.UInt32, 2**32 - 12), (pl.UInt64, 2**64 - 12),
+])
+def test_destination_membership_preserves_index_and_hop(tmp_path, monkeypatch, dtype, low):
+    from graphistry.compute.gfql.lazy.engine.polars import prepared_csr
+
+    read, nodes, edges, old = _write(tmp_path, dtype)
+    def remap(frame, keys):
+        return frame.with_columns([pl.Series(k, [low + 2 * (v - old) for v in frame[k]], dtype=dtype) for k in keys])
+    nodes, edges = remap(nodes, ("id",)), remap(edges, ("from", "to"))
+    for files, frame in ((read.node_files, nodes), (read.edge_files, edges)):
+        for file, part in zip(files, (frame[:2], frame[2:])):
+            pq.write_table(part.to_arrow(), file)
+    vertices = nodes["id"].sort().to_numpy()
+    table = prepared_csr._destination_table(vertices, len(edges), 4096)
+    assert table is not None and table.tolist() == [True, False] * 4 + [True]
+    assert prepared_csr._destination_table(vertices, len(edges), 1) is None
+    dense, sorted_ids = tmp_path / "dense", tmp_path / "sorted"
+    routes = set()
+    validate = prepared_csr._valid_destinations
+    def observe(vertices, dst, present):
+        routes.add(present is not None)
+        return validate(vertices, dst, present)
+    monkeypatch.setattr(prepared_csr, "_valid_destinations", observe)
+    digest = _prepare_csr(read, dense, destination_workspace_bytes=4096)
+    assert routes == {True}
+    routes.clear()
+    assert _prepare_csr(read, sorted_ids) == digest
+    assert routes == {False}
+    graph = _bind_parquet(graphistry.bind(), read, csr=_PreparedCSR(read, dense, digest))
+    result = _hop(graph, nodes[1:2].select("id"))
+    assert_frame_equal(result._nodes, nodes[[0, 1, 3]])
+    assert_frame_equal(result._edges, edges[:4])
+    missing = [low + 1, low + 9]
+    if dtype in (pl.UInt32, pl.UInt64):
+        missing.append(low - 1)
+    for value in missing:
+        invalid = edges[2:].with_columns(pl.Series("to", [*edges["to"][2:-1].to_list(), value], dtype=dtype))
+        pq.write_table(invalid.to_arrow(), read.edge_files[1])
+        for budget in (4096, 0):
+            with pytest.raises(ValueError, match="endpoint closure"):
+                _prepare_csr(read, tmp_path / "invalid", destination_workspace_bytes=budget)
+        assert not (tmp_path / "invalid").exists()
+
+
+def test_sparse_destination_domain_and_allocation_decline(monkeypatch):
+    import numpy as np
+    from graphistry.compute.gfql.lazy.engine.polars import prepared_csr
+
+    vertices = np.array([0, 2**64 - 1], dtype=np.uint64)
+    assert prepared_csr._destination_table(vertices, 100, 96 << 20) is None
+    assert prepared_csr._valid_destinations(vertices, vertices[::-1], None)
+    assert not prepared_csr._valid_destinations(vertices, np.array([1], dtype=np.uint64), None)
+    def out_of_memory(*args, **kwargs):
+        raise MemoryError()
+    monkeypatch.setattr(np, "zeros", out_of_memory)
+    assert prepared_csr._destination_table(vertices[:1], 10, 4096) is None
+
+
+def test_sparse_uint64_domain_uses_sorted_lookup(tmp_path, monkeypatch):
+    from graphistry.compute.gfql.lazy.engine.polars import prepared_csr
+
+    read, _, _, _ = _write(tmp_path)
+    high = 2**64 - 1
+    nodes = pl.DataFrame({"id": pl.Series([high, 0, 1], dtype=pl.UInt64)})
+    edges = pl.DataFrame({"from": nodes["id"][:2], "to": nodes["id"][1:], "id": [30, 10]})
+    for files, frame in ((read.node_files, nodes), (read.edge_files, edges)):
+        for path, part in zip(files, (frame[:1], frame[1:])):
+            pq.write_table(part.to_arrow(), path)
+    validate = prepared_csr._valid_destinations
+    def sorted_only(vertices, dst, present):
+        assert present is None
+        return validate(vertices, dst, present)
+    monkeypatch.setattr(prepared_csr, "_valid_destinations", sorted_only)
+    directory = tmp_path / "index"
+    digest = _prepare_csr(read, directory, destination_workspace_bytes=96 << 20)
+    graph = _bind_parquet(graphistry.bind(), read, csr=_PreparedCSR(read, directory, digest))
+    result = _hop(graph, nodes[:1])
+    assert_frame_equal(result._nodes, nodes)
+    assert_frame_equal(result._edges, edges)
+
+
+def test_destination_lookup_releases_table_before_sorted_retry(tmp_path, monkeypatch):
+    import weakref
+    from graphistry.compute.gfql.lazy.engine.polars import prepared_csr
+
+    read, _, _, _ = _write(tmp_path)
+    expected = _prepare_csr(read, tmp_path / "ordinary")
+    check = prepared_csr._valid_destinations
+    attempted = []
+    def low_memory(vertices, dst, present):
+        if present is not None:
+            attempted.append(weakref.ref(present))
+            raise MemoryError()
+        assert attempted[0]() is None
+        return check(vertices, dst, None)
+    monkeypatch.setattr(prepared_csr, "_valid_destinations", low_memory)
+    assert _prepare_csr(read, tmp_path / "retry", destination_workspace_bytes=4096) == expected
+    assert len(attempted) == 1
+
+
+def test_destination_table_declines_unrepresentable_signed_offset():
+    import numpy as np
+    from graphistry.compute.gfql.lazy.engine.polars import prepared_csr
+
+    vertices = np.array([-128, *range(-15, 16), 17], dtype=np.int8)
+    assert prepared_csr._destination_table(vertices, 10, 4096) is None
+
+
+def test_destination_table_lives_only_during_edge_batches(tmp_path, monkeypatch):
+    import weakref
+    from graphistry.compute.gfql.lazy.engine.polars import prepared_csr
+
+    read, _, edges, _ = _write(tmp_path)
+    references = []
+    allocate = prepared_csr._destination_table
+    def track(*args):
+        table = allocate(*args)
+        references.append(weakref.ref(table))
+        return table
+    verify = prepared_csr._verify_edge_files
+    def observe(read, schema, batch_rows, consume):
+        assert not references
+        rows = 0
+        def batch_visit(batch):
+            nonlocal rows
+            consume(batch)
+            rows += batch.num_rows
+            if rows == len(edges):
+                assert references[0]() is None
+        return verify(read, schema, batch_rows, batch_visit)
+    monkeypatch.setattr(prepared_csr, "_destination_table", track)
+    monkeypatch.setattr(prepared_csr, "_verify_edge_files", observe)
+    _prepare_csr(read, tmp_path / "index", destination_workspace_bytes=4096)
+    assert len(references) == 1
