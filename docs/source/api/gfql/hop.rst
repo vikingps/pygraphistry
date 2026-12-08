@@ -131,7 +131,11 @@ Sparse ranges, insufficient budgets, and allocation failures use sorted
 membership checks on each decoded batch. The same payloads and physical
 row order are produced by both routes. The allowance covers the optional
 lookup only. Node arrays, batch decoding and output buffers have their own
-memory costs.
+memory costs. To reproduce the opt-in construction setting used on Wikipedia,
+replace the preparation call in the example below with
+``_prepare_csr(source, directory, destination_workspace_bytes=96 << 20)``.
+This permits up to 96 MiB of extra lookup workspace during preparation.
+Traversal uses the same index layout with either setting.
 
 Keep the ordered Parquet files and index files immutable from preparation
 through the last query. Open the index with the digest from the trusted
