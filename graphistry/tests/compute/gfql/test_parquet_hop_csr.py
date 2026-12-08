@@ -429,6 +429,27 @@ def test_destination_table_declines_unrepresentable_signed_offset():
     assert prepared_csr._destination_table(vertices, 10, 4096) is None
 
 
+def test_destination_lookup_can_fall_back_between_batches(tmp_path, monkeypatch):
+    from graphistry.compute.gfql.lazy.engine.polars import prepared_csr
+
+    read, _, _, _ = _write(tmp_path)
+    expected = _prepare_csr(read, tmp_path / "sorted")
+    validate = prepared_csr._valid_destinations
+    dense_calls = []
+
+    def fail_second_lookup(vertices, destinations, table):
+        dense_calls.append(table is not None)
+        if len(dense_calls) == 2:
+            raise MemoryError()
+        return validate(vertices, destinations, table)
+
+    monkeypatch.setattr(prepared_csr, "_valid_destinations", fail_second_lookup)
+    actual = _prepare_csr(read, tmp_path / "fallback", destination_workspace_bytes=4096)
+    assert dense_calls[:2] == [True, True]
+    assert len(dense_calls) > 3 and not any(dense_calls[2:])
+    assert actual == expected
+
+
 def test_destination_table_lives_only_during_edge_batches(tmp_path, monkeypatch):
     import weakref
     from graphistry.compute.gfql.lazy.engine.polars import prepared_csr

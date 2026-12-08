@@ -122,6 +122,17 @@ ordered by source and strictly increasing edge IDs when their respective
 sorting buffers would exceed the preparation allowance. Preparation holds
 node-sized arrays in memory and writes the index to a new directory.
 
+The private builder's keyword-only ``destination_workspace_bytes`` controls
+additional scratch space for checking destination IDs. Its default is zero.
+For a sufficiently dense ID range, a caller can supply a budget for one
+boolean per possible ID and batch indexing scratch. The table includes
+holes, so an ID inside the range must still correspond to a node.
+Sparse ranges, insufficient budgets, and allocation failures use sorted
+membership checks on each decoded batch. The same payloads and physical
+row order are produced by both routes. The allowance covers the optional
+lookup only. Node arrays, batch decoding and output buffers have their own
+memory costs.
+
 Keep the ordered Parquet files and index files immutable from preparation
 through the last query. Open the index with the digest from the trusted
 builder. Opening reads and verifies the entire index. Each query checks file
