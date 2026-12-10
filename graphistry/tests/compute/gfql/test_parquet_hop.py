@@ -437,12 +437,12 @@ def test_rehydration_rejects_a_missing_selected_identity(
 
     def rehydrate(
         source: "pl.LazyFrame", schema: "pl.Schema", key: str, ids: "pl.Series",
-        limits: HopLimits, deadline: float,
+        limits: HopLimits, deadline: float, scalar_ids: bool = False,
     ) -> "pl.DataFrame":
         # Reopen the new snapshot so stale reader metadata cannot mask the identity check.
         if key == "eid":
             source = pl.scan_parquet(changed_edges)
-        return original_rehydrate(source, schema, key, ids, limits, deadline)
+        return original_rehydrate(source, schema, key, ids, limits, deadline, scalar_ids)
 
     monkeypatch.setattr(hop_parquet, "_rehydrate", rehydrate)
     with pytest.raises(ValueError, match="stable, unique identities"):
