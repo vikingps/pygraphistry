@@ -782,11 +782,11 @@ def test_sparse_frontier_clustered_multi_row_group_parity(tmp_path: Path, n_seed
 def test_bounded_parquet_source_order_and_failure_recovery(
     tmp_path: Path, engine: str, dtype: str, base: int,
 ) -> None:
-    import os
     from polars.testing import assert_frame_equal
     from graphistry.compute.gfql.lazy import active_target, collect_profile
+    from graphistry.tests.gpu_lanes import polars_gpu_lane_on
 
-    if engine == "polars-gpu" and os.environ.get("TEST_POLARS_GPU") != "1":
+    if engine == "polars-gpu" and not polars_gpu_lane_on():
         pytest.skip("Set TEST_POLARS_GPU=1 on a real device")
     if engine == "polars-gpu" and _POLARS_GPU_PROBE_ERROR is not None:
         pytest.fail(f"Explicit CUDA qualification could not run: {_POLARS_GPU_PROBE_ERROR}")
