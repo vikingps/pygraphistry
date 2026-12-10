@@ -77,8 +77,10 @@ ordinary route when the full graph fits in memory. An explicitly opted-in
 query never retries eagerly after a decline.
 
 The CPU Parquet route uses the version-stable membership helper. On the tested
-Polars 1.44.2 / cudf-polars 26.10.02 stack, the GPU route uses
-``col.is_in(pl.lit(ids).implode())`` alongside the same range predicate. The
+Polars 1.44.2 / cudf-polars 26.10.02 stack, a GPU scan can use a typed
+equality for one non-null integer ID or an inclusive range for a unique set
+that fills every integer between its bounds. Other sets and selector
+expressions use ``col.is_in(pl.lit(ids).implode())`` plus a range. The
 eager List-Series form ``col.is_in([Series])`` declines on that stack and is
 pinned by the GPU tests. Other unsupported plan nodes raise; use the CPU
 Polars route when a GPU query declines.

@@ -456,7 +456,7 @@ def test_polars_gpu_parquet_hop_engages_and_matches_cpu(
 ) -> None:
     from polars.testing import assert_frame_equal
 
-    nodes, edges = frames
+    nodes, edges = (frame.reverse() for frame in frames)
     graph = _scan_graph(tmp_path, nodes, edges)
     starts = nodes.filter(pl.col("id").is_in([0, 6]))
     limits = HopLimits(max_nodes=32, max_edges=32, enable_gpu=True)
@@ -489,8 +489,8 @@ def test_polars_gpu_parquet_hop_engages_and_matches_cpu(
     assert gpu_parquet_scans, "polars-gpu returned rows without collecting a Parquet hop scan"
     assert 6 not in cpu._nodes["id"].to_list()
     assert any("SELECTION:" in plan and "is_between" in plan for plan in gpu_parquet_scans)
-    assert_frame_equal(gpu._nodes.sort("id"), cpu._nodes.sort("id"))
-    assert_frame_equal(gpu._edges.sort("eid"), cpu._edges.sort("eid"))
+    assert_frame_equal(gpu._nodes, cpu._nodes)
+    assert_frame_equal(gpu._edges, cpu._edges)
 
 
 def test_missing_seeds_and_existing_reverse_route(tmp_path: Path, frames: tuple["pl.DataFrame", "pl.DataFrame"]) -> None:
@@ -790,7 +790,13 @@ def test_gpu_exact_interval_membership(dtype, origin, offsets, expected, interva
     table = pl.Series("key", values, dtype=dtype).to_frame().lazy()
     predicate = hop_parquet._scan_membership("key", ids, gpu_literal=True)
     assert table.filter(predicate).collect()["key"].to_list() == [origin + i for i in expected]
-    assert ("is_in" not in str(predicate)) == interval
+    if interval:
+        key = pl.col("key")
+        low = pl.lit(ids.min(), dtype=dtype)
+        expected_predicate = (key == low) if len(ids) == 1 else key.is_between(low, pl.lit(ids.max(), dtype=dtype))
+        assert predicate.meta.eq(expected_predicate)
+    else:
+        assert "is_in" in str(predicate)
 
 
 @pytest.mark.parametrize("values", [[2], [2, 3]])
