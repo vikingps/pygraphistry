@@ -773,3 +773,58 @@ def test_sparse_frontier_clustered_multi_row_group_parity(tmp_path: Path, n_seed
     expected = _graph(nodes, edges).hop(starts, hops=1, engine="polars")
     assert_frame_equal(actual._nodes.sort("id"), expected._nodes.sort("id"))
     assert_frame_equal(actual._edges.sort("eid"), expected._edges.sort("eid"))
+
+
+@pytest.mark.parametrize("engine", ["polars", "polars-gpu"])
+@pytest.mark.parametrize("dtype,base", [
+    ("Int32", -17), ("UInt32", 2**31+1), ("Int64", -(2**54)), ("UInt64", 2**63+1),
+])
+def test_bounded_parquet_source_order_and_failure_recovery(
+    tmp_path: Path, engine: str, dtype: str, base: int,
+) -> None:
+    import os
+    from polars.testing import assert_frame_equal
+    from graphistry.compute.gfql.lazy import active_target, collect_profile
+
+    if engine == "polars-gpu" and os.environ.get("TEST_POLARS_GPU") != "1":
+        pytest.skip("Set TEST_POLARS_GPU=1 on a real device")
+    if engine == "polars-gpu" and _POLARS_GPU_PROBE_ERROR is not None:
+        pytest.fail(f"Explicit CUDA qualification could not run: {_POLARS_GPU_PROBE_ERROR}")
+    integer = {"Int32":pl.Int32,"UInt32":pl.UInt32,"Int64":pl.Int64,"UInt64":pl.UInt64}[dtype]
+    nodes = pl.DataFrame({"id": pl.Series([base+i for i in (2,0,3,1)], dtype=integer),
+                          "name": ["two",None,"", "one"]})
+    edges = pl.DataFrame({
+        "id": pl.Series([base+i for i in (17,3,11,1,23,6,12,4)], dtype=integer),
+        "src": pl.Series([base+i if i is not None else None for i in (1,0,3,0,None,0,2,2)], dtype=integer),
+        "dst": pl.Series([base+i if i is not None else None for i in (2,1,3,1,0,8,3,None)], dtype=integer),
+        "tag": ["first",None,"", "parallel","null-source","dangling","later",None],
+    })
+    nfile = tmp_path/"nodes.parquet"
+    paths = [tmp_path/"z.parquet",tmp_path/"a.parquet"]
+    nodes.write_parquet(nfile, row_group_size=2)
+
+    def graph(frame: "pl.DataFrame") -> Plottable:
+        frame[:3].write_parquet(paths[0], row_group_size=2)
+        frame[3:].write_parquet(paths[1], row_group_size=2)
+        return graphistry.nodes(pl.scan_parquet(nfile), "id").edges(
+            pl.scan_parquet(paths,glob=False,hive_partitioning=False), "src","dst","id",
+        )
+
+    # Enumerated directly from the two edges 0->1 and then 1->2. Physical row zero is reached last.
+    starts = pl.DataFrame({"id": pl.Series([base,base,None], dtype=integer)})
+    selected = graph(edges)
+    opts = HopLimits(enable_gpu=engine=="polars-gpu")
+    def check() -> None:
+        output = selected.hop(starts, hops=2, engine=engine, limits=opts)
+        assert_frame_equal(output._nodes, nodes[[0,1,3]])
+        assert_frame_equal(output._edges, edges[[0,1,3]])
+    state = active_target(), collect_profile()
+    check()
+    with pytest.raises(HopLimitError, match="max_edges"):
+        selected.hop(starts, hops=2, engine=engine, limits=HopLimits(max_edges=1, enable_gpu=opts.enable_gpu))
+    assert (active_target(), collect_profile()) == state
+    check()
+    duplicate = edges.with_columns(pl.Series("id", [base+i for i in (17,3,3,1,23,6,12,4)], dtype=integer))
+    with pytest.raises((HopLimitError, ValueError), match="rehydration|identit"):
+        graph(duplicate).hop(starts, hops=2, engine=engine, limits=opts)
+    assert (active_target(), collect_profile()) == state
