@@ -104,3 +104,79 @@ no partial graph and leaves the input bindings intact.
 .. autoclass:: graphistry.compute.gfql.hop_limits.HopLimits
 
 .. autoclass:: graphistry.compute.gfql.hop_limits.HopLimitError
+
+Prepared forward adjacency
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The internal Parquet reader can attach a global compressed sparse row (CSR)
+index for forward hops. A prepared hop reads outgoing edges by source ID and
+returns them in the original file order. When a gather exceeds its workspace
+allowance, the hop continues with a bounded scan. Node properties and uncovered
+edge properties still use the native reader. Ordinary LazyFrame inputs use
+bounded scans.
+
+Preparation requires PyArrow 14.0.1 or newer, flat schemas, unique non-null
+node and edge IDs, and endpoints present in the node files. Edge ID and
+endpoint columns must omit Parquet page indexes. Large sources require edges
+ordered by source and strictly increasing edge IDs when their respective
+sorting buffers would exceed the preparation allowance. Preparation holds
+node-sized arrays in memory and writes the index to a new directory.
+
+Keep the ordered Parquet files and index files immutable from preparation
+through the last query. Open the index with the digest from the trusted
+builder. Opening reads and verifies the entire index. Each query checks file
+metadata and owns its read-only mappings. A detected change raises an error.
+Metadata can miss in-place writes. Graph copies can share the index while
+their frames and topology bindings match.
+
+Developer preview
+^^^^^^^^^^^^^^^^^
+
+The following example uses private Python interfaces for this release candidate.
+Run it with the matching wheel. The file tuples specify physical row order.
+Keep the builder's expected digest separately when opening in another process.
+
+.. code-block:: python
+
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+
+    import graphistry
+    import polars as pl
+    import pyarrow.parquet as pq
+
+    from graphistry.compute.gfql.hop_limits import HopLimits
+    from graphistry.compute.gfql.index.api import index_trace
+    from graphistry.compute.gfql.lazy.engine.polars.parquet_source import (
+        _ParquetRead, _bind_parquet,
+    )
+    from graphistry.compute.gfql.lazy.engine.polars.prepared_csr import (
+        _PreparedCSR, _prepare_csr,
+    )
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        nodes, edges = root / "nodes.parquet", root / "edges.parquet"
+        pq.write_table(pl.DataFrame({"id": [2, 1, 3]}).to_arrow(), nodes)
+        pq.write_table(pl.DataFrame({
+            "src": [1, 1, 1], "dst": [2, 1, 2], "eid": [20, 10, 30],
+        }).to_arrow(), edges)
+        source = _ParquetRead((nodes,), (edges,), "id", "src", "dst", "eid")
+        directory = root / "forward"
+        expected_digest = _prepare_csr(source, directory)
+        receipt = _PreparedCSR(source, directory, expected_digest)
+        graph = _bind_parquet(graphistry.bind(), source, csr=receipt)
+        starts = pl.DataFrame({"id": [1]})
+        for budget, expect_gather in ((1 << 20, True), (128, False)):
+            with index_trace() as events:
+                result = graph.hop(starts, hops=1, engine="polars",
+                                   limits=HopLimits(max_result_bytes=budget))
+            assert result._nodes["id"].to_list() == [2, 1]
+            assert result._edges["eid"].to_list() == [20, 10, 30]
+            assert [event["served"] for event in events
+                    if event["seam"] == "prepared_parquet_csr"] == [expect_gather]
+
+The first call gathers from the index. In the second call the same ordered
+result fits the smaller output budget, and the reader scans because the
+gather's temporary arrays would exceed the allowance. Opening requires the
+original source identity and the expected native digest.

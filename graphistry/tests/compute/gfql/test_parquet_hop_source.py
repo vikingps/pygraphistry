@@ -649,13 +649,15 @@ def test_retention_checks_widest_row_group_before_scanning_properties(
     assert_frame_equal(result._edges, expected._edges)
 
 
-def test_certificate_avoids_copying_whole_column_chunks_into_python(tmp_path, monkeypatch, prepare_graph):
+@pytest.mark.parametrize("use_csr", [False, True], ids=["edge-certificate", "csr"])
+def test_certificate_avoids_copying_whole_column_chunks_into_python(tmp_path, monkeypatch, prepare_graph, use_csr):
     from io import BufferedReader
+    import pyarrow.parquet as pq
     from graphistry.compute.gfql.lazy.engine.polars import parquet_source
 
     nodes, edges = tmp_path / "nodes.parquet", tmp_path / "edges.parquet"
-    pl.DataFrame({"id": [0, 1]}).write_parquet(nodes)
     ids = range(65_536)
+    pq.write_table(pl.DataFrame({"id": ids}).to_arrow(), nodes, use_dictionary=False, compression="NONE")
     _write_edges(pl.DataFrame({"src": ids, "dst": [1] * len(ids), "eid": ids}),
                  edges, use_dictionary=False, compression="NONE")
     read = parquet_source._ParquetRead((nodes,), (edges,), "id", "src", "dst", "eid")
@@ -668,12 +670,19 @@ def test_certificate_avoids_copying_whole_column_chunks_into_python(tmp_path, mo
             return super().read(size)
 
     def open_file(path, mode="r", *args, **kwargs):
-        if path == edges and mode == "rb":
+        if path in (nodes, edges) and mode == "rb":
             return CheckedReader(original(path, mode, buffering=0))
         return original(path, mode, *args, **kwargs)
 
     monkeypatch.setattr(Path, "open", open_file)
-    graph = prepare_graph(read)
+    if use_csr:
+        from graphistry.compute.gfql.lazy.engine.polars.prepared_csr import _prepare_csr, _PreparedCSR
+
+        directory = tmp_path / "index"
+        index = _PreparedCSR(read, directory, _prepare_csr(read, directory))
+        graph = parquet_source._bind_parquet(graphistry.bind(), read, csr=index)
+    else:
+        graph = prepare_graph(read)
     assert _hop(graph, hops=1)._edges["eid"].to_list() == [0]
 
 
