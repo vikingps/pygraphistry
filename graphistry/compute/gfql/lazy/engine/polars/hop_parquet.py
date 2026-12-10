@@ -49,10 +49,15 @@ def _scan_membership(
     # Some Parquet readers need an explicit range to prune membership predicates.
     column = pl.col(key)
     low, high = ids.min(), ids.max()
+    if gpu_literal and len(ids) == 1 and low is not None:
+        return column == pl.lit(low, dtype=ids.dtype)
+    bounds = column.is_between(pl.lit(low, dtype=ids.dtype), pl.lit(high, dtype=ids.dtype))
+    # A full integer interval can be pushed into the native reader without a list literal.
+    if (gpu_literal and isinstance(low, int) and isinstance(high, int)
+            and high - low + 1 == len(ids) and not ids.null_count() and ids.n_unique() == len(ids)):
+        return bounds
     membership = is_in_expr_ids(column, ids) if gpu_literal else is_in_ids(column, ids)
-    return membership & column.is_between(
-        pl.lit(low, dtype=ids.dtype), pl.lit(high, dtype=ids.dtype),
-    )
+    return membership & bounds
 
 
 def _gpu_membership_scan(
