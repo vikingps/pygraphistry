@@ -339,9 +339,9 @@ def test_polars_gpu_membership_expression_bisect(
     edges.write_parquet(path)
     edge_scan = pl.scan_parquet(path)
     node_scan = pl.LazyFrame({"id": pl.Series("id", [0, 1, 2], dtype=pl.Int64)})
-    ids = pl.Series("src", [0, 1], dtype=pl.Int64)
-    destinations = pl.Series("dst", [0, 1], dtype=pl.Int64)
-    edge_ids = pl.Series("eid", [0, 1, 2], dtype=pl.Int64)
+    ids = pl.Series("src", [0, 2], dtype=pl.Int64)
+    destinations = pl.Series("dst", [0, 2], dtype=pl.Int64)
+    edge_ids = pl.Series("eid", [0, 1, 3], dtype=pl.Int64)
     cpu_frontier = hop_parquet._frontier_predicate("src", ids) & pl.col("dst").is_not_null()
     gpu_frontier = (
         hop_parquet._scan_membership("src", ids, gpu_literal=True)
@@ -828,3 +828,21 @@ def test_bounded_parquet_source_order_and_failure_recovery(
     with pytest.raises((HopLimitError, ValueError), match="rehydration|identit"):
         graph(duplicate).hop(starts, hops=2, engine=engine, limits=opts)
     assert (active_target(), collect_profile()) == state
+
+
+@pytest.mark.parametrize("dtype,origin", [
+    (pl.Int32, -(1 << 31)), (pl.UInt32, (1 << 32) - 5),
+    (pl.Int64, -(1 << 63)), (pl.UInt64, (1 << 64) - 5),
+])
+@pytest.mark.parametrize("offsets,expected,interval", [
+    ([2], [2], True), ([2, 0, 1], [2, 0, 1], True),
+    ([2, 0], [2, 0], False), ([0, 2, 0], [2, 0], False),
+    ([0, None, 2], [2, 0], False), ([], [], False),
+])
+def test_gpu_exact_interval_membership(dtype, origin, offsets, expected, interval) -> None:
+    values = [origin + i if i is not None else None for i in [2, 0, None, 1, 3]]
+    ids = pl.Series("key", [origin + i if i is not None else None for i in offsets], dtype=dtype)
+    table = pl.Series("key", values, dtype=dtype).to_frame().lazy()
+    predicate = hop_parquet._scan_membership("key", ids, gpu_literal=True)
+    assert table.filter(predicate).collect()["key"].to_list() == [origin + i for i in expected]
+    assert ("is_in" not in str(predicate)) == interval

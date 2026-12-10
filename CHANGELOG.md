@@ -75,6 +75,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Performance
 
+- Bounded Parquet GPU hop uses a typed equality or range for integer ID sets that fill an interval, including relationship property retrieval in `g.hop(seeds, hops=2, engine="polars-gpu", limits=HopLimits(enable_gpu=True))`.
+
 - **GFQL bounded Parquet hop** (#2453, thanks @vikingps): on Polars 2.1.0+, a call such as `g.hop(seeds, hops=2, limits=HopLimits())` can skip row groups between the source IDs of a frontier of up to 16 nodes.
 
 - **GFQL bounded Parquet hop**: with an internally certified source, `g.hop(seeds, hops=2, limits=HopLimits())` can return fixed-width edge rows in file order without reading the edges again. If the retention workspace is too small, the query uses the usual edge lookup.
