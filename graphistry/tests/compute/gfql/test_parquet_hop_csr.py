@@ -476,3 +476,32 @@ def test_destination_table_lives_only_during_edge_batches(tmp_path, monkeypatch)
     monkeypatch.setattr(prepared_csr, "_verify_edge_files", observe)
     _prepare_csr(read, tmp_path / "index", destination_workspace_bytes=4096)
     assert len(references) == 1
+
+
+def test_prepared_source_skips_scalar_return(tmp_path, monkeypatch):
+    from graphistry.compute.gfql.lazy.engine.polars import hop_parquet
+
+    read, nodes, edges, _ = _write(tmp_path)
+    nodes = nodes.select("id")
+    edges = edges.with_columns(pl.lit(7).alias("weight"))
+    for files, frame in ((read.node_files, nodes), (read.edge_files, edges)):
+        for file, part in zip(files, (frame[:2], frame[2:])):
+            pq.write_table(part.to_arrow(), file, row_group_size=1)
+    calls = []
+    original = hop_parquet._use_scalar_edge_ids
+
+    def inspect(*args):
+        result = original(*args)
+        calls.append(result)
+        return result
+
+    monkeypatch.setattr(hop_parquet, "_use_scalar_edge_ids", inspect)
+    seeds = nodes[1:2]
+    expected = _hop(_bind_parquet(graphistry.bind(), read), seeds)
+    assert calls == [pl.__version__ == "2.1.0"]
+    calls.clear()
+    graph = _bind_parquet(graphistry.bind(), read, csr=_prepare(read))
+    result = _hop(graph, seeds)
+    assert_frame_equal(result._nodes, expected._nodes)
+    assert_frame_equal(result._edges, expected._edges)
+    assert not calls
