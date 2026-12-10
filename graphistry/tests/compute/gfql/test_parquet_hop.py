@@ -846,3 +846,12 @@ def test_gpu_exact_interval_membership(dtype, origin, offsets, expected, interva
     predicate = hop_parquet._scan_membership("key", ids, gpu_literal=True)
     assert table.filter(predicate).collect()["key"].to_list() == [origin + i for i in expected]
     assert ("is_in" not in str(predicate)) == interval
+
+
+@pytest.mark.parametrize("values", [[2], [2, 3]])
+def test_gpu_interval_preserves_selector_type_error(values) -> None:
+    key = "^s$"
+    table = pl.LazyFrame({key: [2, 3, 4], "s": [False, False, False]})
+    ids = pl.Series("id", values, dtype=pl.Int64)
+    with pytest.raises(pl.exceptions.InvalidOperationError):
+        table.filter(hop_parquet._scan_membership(key, ids, gpu_literal=True)).collect()
