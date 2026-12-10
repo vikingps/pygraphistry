@@ -332,8 +332,8 @@ def test_prepared_source_rejects_change_before_result_publication(ordered_source
     node_file = ordered_source.node_files[0]
     rehydrate = hop_parquet._rehydrate
 
-    def change_after_nodes(*args):
-        result = rehydrate(*args)
+    def change_after_nodes(*args, **kwargs):
+        result = rehydrate(*args, **kwargs)
         info = node_file.stat()
         os.utime(node_file, ns=(info.st_atime_ns, info.st_mtime_ns + 1_000_000))
         return result
