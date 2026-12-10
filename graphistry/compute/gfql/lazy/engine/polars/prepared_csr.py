@@ -95,7 +95,41 @@ def _digest(
     return digest.hexdigest()
 
 
-def _prepare_csr(read: _ParquetRead, directory: Path) -> str:
+def _destination_table(vertices: np.ndarray, rows: int, workspace_bytes: int) -> Optional[np.ndarray]:
+    if workspace_bytes <= 0 or not len(vertices) or not rows:
+        return None
+    span = int(vertices[-1]) - int(vertices[0]) + 1
+    batch = min(_BATCH_ROWS, max(len(vertices), rows))
+    # Subtraction, native indices and the gathered validity mask can coexist.
+    scratch = batch * (vertices.itemsize + np.dtype(np.intp).itemsize + 1)
+    max_index = min(np.iinfo(vertices.dtype).max, np.iinfo(np.intp).max - 1)
+    if span - 1 > max_index or span > 8 * len(vertices) or span + scratch > workspace_bytes:
+        return None
+    try:
+        present = np.zeros(span, dtype=np.bool_)
+        for start in range(0, len(vertices), _BATCH_ROWS):
+            present[vertices[start:start + _BATCH_ROWS] - vertices[0]] = True
+        return present
+    except MemoryError:
+        return None
+
+
+def _valid_destinations(vertices: np.ndarray, dst: np.ndarray, present: Optional[np.ndarray]) -> bool:
+    if present is not None:
+        if int(dst.min()) < int(vertices[0]) or int(dst.max()) > int(vertices[-1]):
+            return False
+        return bool(np.all(present[dst - vertices[0]]))
+    # Integer unique may hash before sorting the same keys for binary search.
+    ordered = np.sort(dst)
+    first = np.empty(ordered.size, dtype=np.bool_)
+    first[:1] = True
+    first[1:] = ordered[1:] != ordered[:-1]
+    keys = ordered[first]
+    at = np.searchsorted(vertices, keys)
+    return not np.any(at == len(vertices)) and bool(np.all(vertices[at] == keys))
+
+
+def _prepare_csr(read: _ParquetRead, directory: Path, *, destination_workspace_bytes: int = 0) -> str:
     """Build into a new directory. Keep the returned trusted digest separately for explicit opening."""
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -109,6 +143,7 @@ def _prepare_csr(read: _ParquetRead, directory: Path) -> str:
     vertices = _vertices(read, nodes)
     counts = np.zeros(len(vertices) + 1, dtype="<i8")
     rows = sum(pq.read_metadata(path).num_rows for path in read.edge_files)
+    present: Optional[np.ndarray] = None
     sources = np.empty(rows, dtype=vertices.dtype) if rows * vertices.itemsize <= _UNORDERED_ID_BYTES else None
     edge_dtype = _DTYPES[str(edges[read.edge])]
     cursor = 0
@@ -120,7 +155,7 @@ def _prepare_csr(read: _ParquetRead, directory: Path) -> str:
         vertices.tofile(root / "vertices")
         with (root / "neighbors").open("wb") as neighbors, (root / "edge_ids").open("wb") as identities:
             def consume(batch: RecordBatch) -> None:
-                nonlocal cursor, previous, sorted_source
+                nonlocal cursor, previous, sorted_source, present
                 source = batch.column(batch.schema.get_field_index(read.source))
                 destination = batch.column(batch.schema.get_field_index(read.destination))
                 if source.null_count or destination.null_count:
@@ -128,10 +163,19 @@ def _prepare_csr(read: _ParquetRead, directory: Path) -> str:
                 src, dst = source.to_numpy(), destination.to_numpy()
                 keys, freq = np.unique(src, return_counts=True)
                 at = np.searchsorted(vertices, keys)
-                dest = np.unique(dst)
-                dest_at = np.searchsorted(vertices, dest)
-                if (np.any(at == len(vertices)) or np.any(vertices[at] != keys)
-                        or np.any(dest_at == len(vertices)) or np.any(vertices[dest_at] != dest)):
+                if np.any(at == len(vertices)) or np.any(vertices[at] != keys):
+                    raise ValueError("Prepared CSR requires endpoint closure")
+                if cursor == 0:
+                    present = _destination_table(vertices, rows, destination_workspace_bytes)
+                valid: Optional[bool] = None
+                if present is not None:
+                    try:
+                        valid = _valid_destinations(vertices, dst, present)
+                    except MemoryError:
+                        present = None
+                if valid is None:
+                    valid = _valid_destinations(vertices, dst, None)
+                if not valid:
                     raise ValueError("Prepared CSR requires endpoint closure")
                 counts[at + 1] += freq
                 if sorted_source and ((previous is not None and int(src[0]) < previous) or np.any(src[1:] < src[:-1])):
@@ -142,6 +186,8 @@ def _prepare_csr(read: _ParquetRead, directory: Path) -> str:
                     sources[cursor:cursor + len(src)] = src
                 previous = int(src[-1])
                 cursor += len(src)
+                if cursor == rows:
+                    present = None
                 dst.astype(vertices.dtype, copy=False).tofile(neighbors)
                 batch.column(batch.schema.get_field_index(read.edge)).to_numpy().astype(edge_dtype, copy=False).tofile(identities)
 
