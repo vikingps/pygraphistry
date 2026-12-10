@@ -203,9 +203,9 @@ def test_csr_rehydrates_only_uncovered_tables(tmp_path, monkeypatch, properties,
     graph = _bind_parquet(graphistry.bind(), read, csr=_prepare(read))
     original = hop_parquet._rehydrate
     calls = []
-    def observe(frame, *args):
+    def observe(frame, *args, **kwargs):
         calls.append("edges" if frame is graph._edges else "nodes")
-        return original(frame, *args)
+        return original(frame, *args, **kwargs)
     monkeypatch.setattr(hop_parquet, "_rehydrate", observe)
     assert _hop(graph, nodes[1:2].select("id"))._edges.height == 4
     assert calls == expected

@@ -236,9 +236,9 @@ def _rehydration_calls(graph, monkeypatch):
     calls = []
     rehydrate = hop_parquet._rehydrate
 
-    def record(source, *args):
+    def record(source, *args, **kwargs):
         calls.append("edges" if source is graph._edges else "nodes")
-        return rehydrate(source, *args)
+        return rehydrate(source, *args, **kwargs)
 
     monkeypatch.setattr(hop_parquet, "_rehydrate", record)
     return calls

@@ -263,15 +263,14 @@ def _visit(
 
 def _rehydrate(
     source: "pl.LazyFrame", schema: "pl.Schema", key: str, ids: "pl.Series",
-    limits: HopLimits, deadline: float,
+    limits: HopLimits, deadline: float, *, gpu: bool,
 ) -> "pl.DataFrame":
     import polars as pl
-    from graphistry.compute.gfql.lazy import ExecutionTarget, active_target
 
     if ids.is_empty():
         return pl.DataFrame(schema=schema)
     membership_scan = (
-        _gpu_membership_scan(source, key, ids) if active_target() is ExecutionTarget.GPU else source.filter(_scan_membership(key, ids))
+        _gpu_membership_scan(source, key, ids) if gpu else source.filter(_scan_membership(key, ids))
     )
     result = _bounded_scan(membership_scan, len(ids), "rehydration rows", limits, deadline)
     if result.height != len(ids) or result[key].n_unique() != len(ids):
@@ -370,19 +369,19 @@ def _hop_parquet_in_scope(
             if index is not None:
                 out_edges = out_edges.select(edge_schema.names())
         else:
-            out_edges = _rehydrate(edges, edge_schema, edge, edge_ids, limits, deadline)
+            out_edges = _rehydrate(edges, edge_schema, edge, edge_ids, limits, deadline, gpu=gpu)
     finally:
         if retention is not None:
             retention.parts.clear()
     edge_bytes = out_edges.estimated_size()
     if edge_bytes > limits.max_result_bytes:
         raise HopLimitError("Parquet hop exceeded max_result_bytes in edge rehydration")
-    out_nodes = _rehydrate(nodes, node_schema, node, node_ids, limits, deadline)
+    out_nodes = _rehydrate(nodes, node_schema, node, node_ids, limits, deadline, gpu=gpu)
     node_bytes = out_nodes.estimated_size()
     # Native chunk layout can affect estimated_size() at the result byte boundary.
     if retained and node_bytes + out_edges.height * row_bytes > limits.max_result_bytes:
         del out_edges
-        out_edges = _rehydrate(edges, edge_schema, edge, edge_ids, limits, deadline)
+        out_edges = _rehydrate(edges, edge_schema, edge, edge_ids, limits, deadline, gpu=gpu)
         edge_bytes = out_edges.estimated_size()
     if edge_bytes + node_bytes > limits.max_result_bytes:
         raise HopLimitError("Parquet hop exceeded max_result_bytes in node rehydration")
