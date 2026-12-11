@@ -1,0 +1,362 @@
+{
+  "access_date": "2026-12-11",
+  "paper_bytes": [
+    {
+      "key": "grapin",
+      "url": "https://www.vldb.org/pvldb/vol18/p3854-wang.pdf",
+      "bytes": 2218169,
+      "sha256": "21efb90c0af70e4545e6f8989909fd2c8d1e404410fe33364314bff332dda5c7"
+    },
+    {
+      "key": "subway",
+      "url": "https://www.cs.ucr.edu/~anode001/eurosys20.pdf",
+      "bytes": 623955,
+      "sha256": "92c33d01ddc03b84fc58209b467e47ce8dad555354e6e487644d4b2e874fb094"
+    },
+    {
+      "key": "emogi",
+      "url": "https://www.vldb.org/pvldb/vol14/p114-min.pdf",
+      "bytes": 1377671,
+      "sha256": "2022ba962cc41d6c5e8e1e26bf01f33e2975a5904e224b740eaae5abafb08822"
+    },
+    {
+      "key": "hybrid",
+      "url": "https://arxiv.org/pdf/2208.14935",
+      "bytes": 3100923,
+      "sha256": "db66a2b8fe79d563977ea8468371bf5e82410883f57c3f8de3d9960780fd99e2"
+    },
+    {
+      "key": "bam",
+      "url": "https://arxiv.org/pdf/2203.04910",
+      "bytes": 1159512,
+      "sha256": "1a7b12045b44869b2aa2b38cad32b29a3102925a9c46b3b006864e9c9b7ed63e"
+    },
+    {
+      "key": "gupta",
+      "url": "https://www.vldb.org/pvldb/vol14/p2491-gupta.pdf",
+      "bytes": 1545680,
+      "sha256": "79df58fb1c3b2d7c0450d2f21166cd485bd68948679246276aec11a5698043b0"
+    },
+    {
+      "key": "kuzu",
+      "url": "https://www.cidrdb.org/cidr2023/papers/p48-jin.pdf",
+      "bytes": 1172058,
+      "sha256": "01dc584f203c4a183431beab17d956ee5fcefabd2b834f0b90e505a4d0c1a1b6"
+    },
+    {
+      "key": "flashg",
+      "url": "https://arxiv.org/pdf/1408.0500",
+      "bytes": 388139,
+      "sha256": "7be981b9192d8d077cef0bb58b328593ef83841c4220be2ea84d0145d53307eb"
+    },
+    {
+      "key": "t4micro",
+      "url": "https://arxiv.org/pdf/1903.07486",
+      "bytes": 3933820,
+      "sha256": "40e964d0287b00ea5ae42a2c5419d896b417b974d96d2214006c4654eb220d8b"
+    },
+    {
+      "key": "gunrock",
+      "url": "https://arxiv.org/pdf/1501.05387",
+      "bytes": 851777,
+      "sha256": "138ce83055c0cf82e7a2fdeaea3731ef521a266123d29bc884805b1520e1e0d5"
+    },
+    {
+      "key": "t4official",
+      "url": "https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/tesla-t4/t4-tensor-core-datasheet-951643.pdf",
+      "bytes": 424208,
+      "sha256": "57f6b54378a88ba488dc32b4fc61f5ee7d757f131ae00fe575a635a6fe02daec"
+    },
+    {
+      "key": "tpds",
+      "url": "https://neuzhangyf.github.io/assets/pdf/paper-2025-tpds-towards.pdf",
+      "bytes": 2585772,
+      "sha256": "0edf79294acac656504bfa559de1db93f08d78637f05ba2165a6d334be325077"
+    },
+    {
+      "key": "mosaic",
+      "url": "https://steffen-maass.github.io/data/mosaic-eurosys17.pdf",
+      "bytes": 678154,
+      "sha256": "b813c9c130e96be8e7840481645e71fe4dd805299a4b0219ad7ef4a7c49c8b4a"
+    }
+  ],
+  "code": [
+    {
+      "repository": "ZaidQureshi/bam",
+      "git_ref": "master",
+      "commit": "315fadfc5c5c018a64596157bfac94ecbb7d87a2",
+      "path": "README.md",
+      "bytes": 16635,
+      "sha256": "31ece7639a0f4a5f0643c2b1d60629916616a5fe45cf3b9f2994af1b0353ee31",
+      "url": "https://github.com/ZaidQureshi/bam/blob/315fadfc5c5c018a64596157bfac94ecbb7d87a2/README.md"
+    },
+    {
+      "repository": "ZaidQureshi/bam",
+      "git_ref": "master",
+      "commit": "315fadfc5c5c018a64596157bfac94ecbb7d87a2",
+      "path": "benchmarks/bfs/main.cu",
+      "bytes": 82359,
+      "sha256": "1fb9001d9f48bf68850659aea6dc86693293224115e9a84c48dc5462917afe27",
+      "url": "https://github.com/ZaidQureshi/bam/blob/315fadfc5c5c018a64596157bfac94ecbb7d87a2/benchmarks/bfs/main.cu"
+    },
+    {
+      "repository": "apache/parquet-format",
+      "git_ref": "apache-parquet-format-2.12.0",
+      "commit": "7e401bf1c970488457670f17cf103bd03acea9c1",
+      "path": "BloomFilter.md",
+      "bytes": 14541,
+      "sha256": "82d6ddd37c97bd7403d59f34e9fc37ad6c338d60f5991e2aca75d1d83bdd6d09",
+      "url": "https://github.com/apache/parquet-format/blob/7e401bf1c970488457670f17cf103bd03acea9c1/BloomFilter.md"
+    },
+    {
+      "repository": "apache/parquet-format",
+      "git_ref": "apache-parquet-format-2.12.0",
+      "commit": "7e401bf1c970488457670f17cf103bd03acea9c1",
+      "path": "PageIndex.md",
+      "bytes": 5190,
+      "sha256": "3744d73c4f1f67a931f62415d53aab151a01f02d36ded65dc5dab5f33609c069",
+      "url": "https://github.com/apache/parquet-format/blob/7e401bf1c970488457670f17cf103bd03acea9c1/PageIndex.md"
+    },
+    {
+      "repository": "gunrock/gunrock",
+      "git_ref": "main",
+      "commit": "845c062d40afabc72d129634c556d7d72bb7c68c",
+      "path": "include/gunrock/algorithms/bfs.hxx",
+      "bytes": 8019,
+      "sha256": "7d235b2ddb822ab193d1fd33e4e7cde8501cbe44708d758532231bd67958bc9a",
+      "url": "https://github.com/gunrock/gunrock/blob/845c062d40afabc72d129634c556d7d72bb7c68c/include/gunrock/algorithms/bfs.hxx"
+    },
+    {
+      "repository": "illinois-impact/emogi",
+      "git_ref": "master",
+      "commit": "382dbcce08bcd6e39c0cb31e1a894e5d5954dc01",
+      "path": "bfs.cu",
+      "bytes": 12582,
+      "sha256": "4b20418007434dc5b3dacbdbd27e65f4f72d23d10d20acf97f92b0bc8675f447",
+      "url": "https://github.com/illinois-impact/emogi/blob/382dbcce08bcd6e39c0cb31e1a894e5d5954dc01/bfs.cu"
+    },
+    {
+      "repository": "kuzudb/kuzu",
+      "git_ref": "v0.11.3",
+      "commit": "27cba5b91423c96a0a0507c92dfe0e1654f7f184",
+      "path": "src/processor/operator/scan/scan_rel_table.cpp",
+      "bytes": 3103,
+      "sha256": "39b74edcdb1ea825e84dbc3254f1464c905b488d270f3fe2b217f4cbf8e8cd85",
+      "url": "https://github.com/kuzudb/kuzu/blob/27cba5b91423c96a0a0507c92dfe0e1654f7f184/src/processor/operator/scan/scan_rel_table.cpp"
+    },
+    {
+      "repository": "pola-rs/polars",
+      "git_ref": "py-1.35.2",
+      "commit": "c5f0f25b2ed6498dd47d3ec619ef3a1a90c0788b",
+      "path": "crates/polars-stream/src/nodes/io_sources/parquet/statistics.rs",
+      "bytes": 7888,
+      "sha256": "7c9409363c62501eebeb956acfe6f5094a9293146f17cb63a854e56adcf88855",
+      "url": "https://github.com/pola-rs/polars/blob/c5f0f25b2ed6498dd47d3ec619ef3a1a90c0788b/crates/polars-stream/src/nodes/io_sources/parquet/statistics.rs"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "cpp/include/cudf/io/parquet.hpp",
+      "bytes": 65422,
+      "sha256": "e0de6ba5e31d082b3642b23fc0714b9409b6df54f4f62851ba4f8d3e45ea1822",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/cpp/include/cudf/io/parquet.hpp"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "cpp/include/cudf/types.hpp",
+      "bytes": 12019,
+      "sha256": "145b4d065e374fef3236a521c48226ad658b1da8dec3c051cd4f0720a2cfaa1b",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/cpp/include/cudf/types.hpp"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "cpp/src/io/parquet/experimental/page_index_filter.cu",
+      "bytes": 56063,
+      "sha256": "826909578aa48803942d2d4b9a4e6dcf12e1a1ebbe0f90de3385c7f95b7e7113",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/cpp/src/io/parquet/experimental/page_index_filter.cu"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "cpp/src/io/parquet/predicate_pushdown.cpp",
+      "bytes": 14944,
+      "sha256": "7d840322536e33c7ed10aab9e664444a47a60d86a88a432029cbb971fc20bf26",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/cpp/src/io/parquet/predicate_pushdown.cpp"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "cpp/src/io/parquet/reader_impl_chunking.cu",
+      "bytes": 27204,
+      "sha256": "a5462cf831768e7171e692c7a05d7405a69bbc734af2f7df4957f199d8432ff7",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/cpp/src/io/parquet/reader_impl_chunking.cu"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "cpp/src/io/parquet/reader_impl_preprocess.cu",
+      "bytes": 50612,
+      "sha256": "c80734664ab195b03f93651797ab23ae88823f5ad8fce8fe43c3c7f0f28ebc83",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/cpp/src/io/parquet/reader_impl_preprocess.cu"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "python/cudf_polars/cudf_polars/callback.py",
+      "bytes": 12636,
+      "sha256": "a5f0e81f666b742e923908dafcdd6fd253359eefe71cb79fe94698eed02159f4",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/python/cudf_polars/cudf_polars/callback.py"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "python/cudf_polars/cudf_polars/dsl/ir.py",
+      "bytes": 119842,
+      "sha256": "b30f074b5472f189d5b7396c7c20394045361ff296ca8f7af2ddc8584d85fe39",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/python/cudf_polars/cudf_polars/dsl/ir.py"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.06.00",
+      "commit": "bcd4fb5b0304654906f6bf64473a05876d0789d2",
+      "path": "python/cudf_polars/cudf_polars/streaming/io.py",
+      "bytes": 25381,
+      "sha256": "6210fd405350ca021c15295d6593cae10ddeccff138eb6144eeb0451b8f8b5bd",
+      "url": "https://github.com/rapidsai/cudf/blob/bcd4fb5b0304654906f6bf64473a05876d0789d2/python/cudf_polars/cudf_polars/streaming/io.py"
+    },
+    {
+      "repository": "rapidsai/cugraph",
+      "git_ref": "v26.06.00",
+      "commit": "b0294312c108c137af26ba746a13189b09e18028",
+      "path": "cpp/src/traversal/bfs_impl.cuh",
+      "bytes": 43628,
+      "sha256": "ee3a67e3d2e622804ec9da02435261482dd3bc06f751252a037990c7623e1f5d",
+      "url": "https://github.com/rapidsai/cugraph/blob/b0294312c108c137af26ba746a13189b09e18028/cpp/src/traversal/bfs_impl.cuh"
+    },
+    {
+      "repository": "rapidsai/cugraph",
+      "git_ref": "v26.06.00",
+      "commit": "b0294312c108c137af26ba746a13189b09e18028",
+      "path": "cpp/src/traversal/bfs_sg_v64_e64.cu",
+      "bytes": 802,
+      "sha256": "078094794ac5fd18e2b99bc4116beee7fe59b3543a2683bea467f52497a08ce0",
+      "url": "https://github.com/rapidsai/cugraph/blob/b0294312c108c137af26ba746a13189b09e18028/cpp/src/traversal/bfs_sg_v64_e64.cu"
+    },
+    {
+      "repository": "rapidsai/cugraph",
+      "git_ref": "v26.06.00",
+      "commit": "b0294312c108c137af26ba746a13189b09e18028",
+      "path": "python/cugraph/cugraph/traversal/bfs.py",
+      "bytes": 8918,
+      "sha256": "39801966d84e51b0be44bc31de783ea1972201b80baa58773842b1572b5547f3",
+      "url": "https://github.com/rapidsai/cugraph/blob/b0294312c108c137af26ba746a13189b09e18028/python/cugraph/cugraph/traversal/bfs.py"
+    },
+    {
+      "repository": "rapidsai/rmm",
+      "git_ref": "v26.06.00",
+      "commit": "871841839b94c67a61c8ed0d31feecfd92a07156",
+      "path": "cpp/include/rmm/mr/limiting_resource_adaptor.hpp",
+      "bytes": 3386,
+      "sha256": "02770cf186966efbf074a6a74d89891abcf7b0cfab1a3853140ef2be0ab57502",
+      "url": "https://github.com/rapidsai/rmm/blob/871841839b94c67a61c8ed0d31feecfd92a07156/cpp/include/rmm/mr/limiting_resource_adaptor.hpp"
+    },
+    {
+      "repository": "rapidsai/rmm",
+      "git_ref": "v26.06.00",
+      "commit": "871841839b94c67a61c8ed0d31feecfd92a07156",
+      "path": "cpp/include/rmm/mr/pool_memory_resource.hpp",
+      "bytes": 2955,
+      "sha256": "7027eecd53557e04129eaabd6c5e11cdf9d86bffdf94cec6c4cc1c7a94e1e91a",
+      "url": "https://github.com/rapidsai/rmm/blob/871841839b94c67a61c8ed0d31feecfd92a07156/cpp/include/rmm/mr/pool_memory_resource.hpp"
+    },
+    {
+      "repository": "rapidsai/rmm",
+      "git_ref": "v26.06.00",
+      "commit": "871841839b94c67a61c8ed0d31feecfd92a07156",
+      "path": "cpp/include/rmm/mr/statistics_resource_adaptor.hpp",
+      "bytes": 3520,
+      "sha256": "12f50a313bf360c73195563cbd325d52aa7aae6b814af671165d73b24e5e8f45",
+      "url": "https://github.com/rapidsai/rmm/blob/871841839b94c67a61c8ed0d31feecfd92a07156/cpp/include/rmm/mr/statistics_resource_adaptor.hpp"
+    },
+    {
+      "repository": "sbeamer/gapbs",
+      "git_ref": "master",
+      "commit": "941462c7c42e786e4e006a9211b0576ef78d23f7",
+      "path": "src/bfs.cc",
+      "bytes": 7845,
+      "sha256": "7c32c3c8dc43bf7be417fc5c530b4578bfe3697d8eb47a161cdb142487823f73",
+      "url": "https://github.com/sbeamer/gapbs/blob/941462c7c42e786e4e006a9211b0576ef78d23f7/src/bfs.cc"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.10.02",
+      "commit": "2cd6c6c087c6f4ec566e20269bc8e7d87c522ed9",
+      "path": "python/cudf_polars/cudf_polars/dsl/ir.py",
+      "bytes": 143180,
+      "sha256": "9772b0238f9e5c437e7a26832ec7346ae7a3174c431bc1ab2afa37773f6079a4",
+      "url": "https://github.com/rapidsai/cudf/blob/2cd6c6c087c6f4ec566e20269bc8e7d87c522ed9/python/cudf_polars/cudf_polars/dsl/ir.py"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.10.02",
+      "commit": "2cd6c6c087c6f4ec566e20269bc8e7d87c522ed9",
+      "path": "python/cudf_polars/cudf_polars/streaming/io.py",
+      "bytes": 48917,
+      "sha256": "d57ac832671d34301f261f6a85c30ccc79dab7374a8b3a820b7689d382ede9d6",
+      "url": "https://github.com/rapidsai/cudf/blob/2cd6c6c087c6f4ec566e20269bc8e7d87c522ed9/python/cudf_polars/cudf_polars/streaming/io.py"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.10.02",
+      "commit": "2cd6c6c087c6f4ec566e20269bc8e7d87c522ed9",
+      "path": "cpp/include/cudf/types.hpp",
+      "bytes": 12332,
+      "sha256": "c0e7191a60d05b5cdc37c30fac47ff003e389026402f0c67ec29a9be2ae44627",
+      "url": "https://github.com/rapidsai/cudf/blob/2cd6c6c087c6f4ec566e20269bc8e7d87c522ed9/cpp/include/cudf/types.hpp"
+    },
+    {
+      "repository": "rapidsai/cudf",
+      "git_ref": "v26.10.02",
+      "commit": "2cd6c6c087c6f4ec566e20269bc8e7d87c522ed9",
+      "path": "cpp/include/cudf/io/parquet.hpp",
+      "bytes": 72588,
+      "sha256": "e2f768457f78367540dac4e188a1c29eb5e495435cb04fc4c09f85fc8ca009a0",
+      "url": "https://github.com/rapidsai/cudf/blob/2cd6c6c087c6f4ec566e20269bc8e7d87c522ed9/cpp/include/cudf/io/parquet.hpp"
+    }
+  ],
+  "additional_primary_sources": [
+    {
+      "title": "Efficient GPU-Centric Evolving Graph Processing at Scale",
+      "venue": "OSDI 2026",
+      "url": "https://www.usenix.org/conference/osdi26/presentation/zhang-yunmo",
+      "comparison": "Proxy graph, bound-based pruning, concurrent snapshots; different execution and return semantics."
+    },
+    {
+      "title": "KedaGraph: memory-efficient out-of-core graph processing system with high applicability",
+      "venue": "Journal of Supercomputing, 2026",
+      "url": "https://link.springer.com/article/10.1007/s11227-026-08638-8",
+      "comparison": "Semantics-specific stream schedules and integer compression; no full property retrieval evaluation."
+    },
+    {
+      "title": "Traversing Large Compressed Graphs on GPUs",
+      "venue": "IPDPS 2023",
+      "url": "https://p.gera.io/public/papers/gera-ipdps23.pdf",
+      "comparison": "Prior art for compressed graph traversal, addressing regularity versus decoding."
+    },
+    {
+      "title": "Stream VByte: Faster Byte-Oriented Integer Compression",
+      "url": "https://arxiv.org/abs/1709.08990",
+      "comparison": "SIMD byte decoding baseline and attribution. Our tile payload/control arrangement is different."
+    }
+  ]
+}

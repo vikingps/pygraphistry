@@ -1,0 +1,26 @@
+{
+  "contiguous8192": {
+    "edge_sha256": "dada751bb5b5ea21c39bf6d87fbec042c53827222910d8019b3e1821c32d624a",
+    "edges": 661432,
+    "node_sha256": "d25bfc91d4c09189aa62156d85a08e48c2e066c6a24a3f828e3cd9f005a4b228",
+    "nodes": 15652
+  },
+  "scatter32768": {
+    "edge_sha256": "b63c8567b4f8fec9a6bd2e62c98043d76f627709ac205df87159a9fc6c62d69a",
+    "edges": 1169949,
+    "node_sha256": "7cf03655d5aedded65bf57294f00c91d261cb65bd17161b8cefdd210340cfb3d",
+    "nodes": 693683
+  },
+  "scatterA8192": {
+    "edge_sha256": "bb0fedc14ff8314979f9cb1e0291d4abbe4cd578fe1bc2f61c80118227aa444d",
+    "edges": 297758,
+    "node_sha256": "79fb62cd2f7fb4fec66e880ac9703bbb0a02ddd85189fafbfef89af66dc47887",
+    "nodes": 231011
+  },
+  "scatterB8192": {
+    "edge_sha256": "855b0a046cfd7e70d7715c548b5c41be3bd119c569f4fa3e6ad4b25096de151f",
+    "edges": 301859,
+    "node_sha256": "dca8ba16d6d1978b63851ccb409a0ad63ed3a5b4a94cefb7f8ce362e27b2b45a",
+    "nodes": 225352
+  }
+}

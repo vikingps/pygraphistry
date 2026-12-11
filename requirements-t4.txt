@@ -1,0 +1,5 @@
+numpy==2.5.5
+pyarrow==26.0.1
+cupy-cuda13x==14.2.0
+nvidia-cuda-runtime==13.5.76
+nvidia-cuda-nvrtc==13.5.79

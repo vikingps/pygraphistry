@@ -1,0 +1,1 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>research</groupId><artifactId>crawl-probe</artifactId><version>1</version><dependencies><dependency><groupId>it.unimi.dsi</groupId><artifactId>webgraph</artifactId><version>3.6.12</version></dependency></dependencies></project>

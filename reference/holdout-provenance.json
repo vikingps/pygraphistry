@@ -1,0 +1,9 @@
+{
+  "oracle_sha256": "a25fb34f79212d3715da72798757ab2209b5da77ca5b3131900f83855ed6b503",
+  "seed_file_sha256": "311a0068923a37ea74a90923d018c0edadd7381566cde8c067fee8dbc3be593d",
+  "source_md5": {
+    "graph": "2ee454bf05cf0943abcaec2a9d4d33b5",
+    "properties": "3534ec24655d9a5bc9095272e9b43658",
+    "urls.gz": "0b4d0347b2ed73bdf86f06a0b225f8b2"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "dangling": {
+    "edge_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "edges": 0,
+    "node_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+    "nodes": 0
+  },
+  "hub": {
+    "edge_sha256": "89b5a1efaafccc5e2c14cede87a4f2354033777275457631ebcc24e12c76b943",
+    "edges": 15402,
+    "node_sha256": "09bf2e0f9ef82729f84e1437ce1aa327e16f9faa8c678aa156ab3c960153d7ec",
+    "nodes": 15403
+  },
+  "local2048": {
+    "edge_sha256": "11fac2886815954aa94c74c65dd7bd531595b5ffaccd618cc12f5956e90a2d16",
+    "edges": 79662,
+    "node_sha256": "fcc4480bc5a8babe4edb56666398adbf15812ba75bc61a3eca94ab52bb19c338",
+    "nodes": 4770
+  },
+  "local2hop": {
+    "edge_sha256": "836d2a55c7aacb87836ede9e9fe8aeca8a90379ee34be593e4838c20ac660538",
+    "edges": 16884,
+    "node_sha256": "6b1e1f6169dc18d0735d5a74e8f10e815ca3e7b014d3f1d65e3685bba21e781e",
+    "nodes": 2193
+  },
+  "scatter16384": {
+    "edge_sha256": "5ce61e5eebae841459fa822cfa887f87c1541b2537ecd6f9e77d83ef35f73d11",
+    "edges": 594956,
+    "node_sha256": "92ed1ae17bf1f4071769c1a2bdc0fa43dd821e9ea03389d494e1220b766e9367",
+    "nodes": 403755
+  },
+  "scatter2048": {
+    "edge_sha256": "ce459256a40fb3809e13d6479846c4f281c93a73bd03623e19d16b8a4ffb9acc",
+    "edges": 70580,
+    "node_sha256": "ec0a6ac3d7e74b8f211687c05ea958b17eae5e07b234ed5b1e67021acd218f74",
+    "nodes": 66461
+  },
+  "scatter2hop": {
+    "edge_sha256": "4b3ae224102bf8c0e7c0610419098c7cdc6360811cc012071592f15e2c55391a",
+    "edges": 53665,
+    "node_sha256": "b7d8197e32d52127e6ffe93b118132cd89d6de761ceacd3bc46c6173f35b542d",
+    "nodes": 16402
+  },
+  "tail64": {
+    "edge_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "edges": 0,
+    "node_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
+    "nodes": 0
+  }
+}

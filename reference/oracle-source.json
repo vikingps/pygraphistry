@@ -1,0 +1,13 @@
+{
+  "arcs": 3738733648,
+  "case_sha256": "ca294bbfded80620cc470ea4a111201b7f168579c2961dd00ec472f866b5b1c3",
+  "java_sha256": "b11093f6bfc2b4805662d70590ec78f0c9d05730e481da4e95a7eec54ed4a099",
+  "nodes": 105896555,
+  "oracle_output_sha256": "1a1377b05aeafb6d423d26530dba883b70306f41a267b94f72804673b8120b67",
+  "oracle_sha256": "eecf6fbf98a8f41a3252d6ad286586c808c6eba1a637df6415a0e187db7b1ca9",
+  "sources": {
+    "graph": "2ee454bf05cf0943abcaec2a9d4d33b5",
+    "properties": "3534ec24655d9a5bc9095272e9b43658",
+    "urls.gz": "0b4d0347b2ed73bdf86f06a0b225f8b2"
+  }
+}
