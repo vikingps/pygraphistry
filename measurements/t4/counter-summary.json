@@ -1,0 +1,37 @@
+{
+  "census": {
+    "exit": 0,
+    "application_verified": true,
+    "qualified": true,
+    "kernels": [
+      {
+        "kernel": "census",
+        "dram_read_bytes": 43187007392.0,
+        "dram_write_bytes": 2878336.0,
+        "duration_s": 0.340646496,
+        "dram_GBps": 126.78799352158902
+      }
+    ]
+  },
+  "hop": {
+    "exit": 0,
+    "application_verified": true,
+    "qualified": true,
+    "kernels": [
+      {
+        "kernel": "gather",
+        "dram_read_bytes": 18850464.0,
+        "dram_write_bytes": 6101728.0,
+        "duration_s": 0.000265408,
+        "dram_GBps": 94.01446829033036
+      },
+      {
+        "kernel": "urls",
+        "dram_read_bytes": 219620288.0,
+        "dram_write_bytes": 71754016.0,
+        "duration_s": 0.002319072,
+        "dram_GBps": 125.64262946557933
+      }
+    ]
+  }
+}

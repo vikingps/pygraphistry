@@ -1,3 +1,5 @@
+**[Measured results and verification](RESULTS.md)** · Run `python3 verify.py` here with no data downloads.
+
 # Ordered graph queries on UK-2007-05
 
 Standalone research harness for a real web crawl with 105,896,555 pages and 3,738,733,648 directed links. This branch runs independently of the GFQL package. For the recorded calls, verification script and measured results see [the evidence branch](https://github.com/vikingps/pygraphistry/tree/research/gfql-uk-crawl-evidence).
