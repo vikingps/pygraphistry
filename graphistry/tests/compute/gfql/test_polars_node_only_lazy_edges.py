@@ -4,7 +4,7 @@ from typing import List
 import pytest
 
 import graphistry
-from graphistry.compute.ast import ASTCall, call
+from graphistry.compute.ast import ASTCall, call, count_table, e_forward, n
 from graphistry.tests.gpu_lanes import POLARS_GPU_LANE
 
 pl = pytest.importorskip("polars")
@@ -233,3 +233,61 @@ def test_node_only_count_null_nan_parity_skips_lazy_edges(tmp_path, monkeypatch,
     assert _records(result) == want
     assert edge_collects == []
     assert isinstance(result._edges, pl.DataFrame) and result._edges.height == 0
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("count", [False, True])
+def test_consecutive_node_filters_skip_lazy_edges(parquet_graph, monkeypatch, engine, count) -> None:
+    graph = _lazy_graph(parquet_graph)
+    ops = [n({"kind": "post"}), n({"score": 1})]
+    if count:
+        ops.append(count_table("nodes", alias="c"))
+    edge_collects = _spy_edge_scan_collects(monkeypatch)
+    result = graph.gfql(ops, engine=engine)
+
+    assert edge_collects == []
+    assert _records(result) == ([{"c": 2}] if count else [
+        {"id": 0, "kind": "post", "score": 1},
+        {"id": 6, "kind": "post", "score": 1},
+    ])
+    assert isinstance(result._edges, pl.DataFrame) and result._edges.height == 0
+    assert result._edges.schema == graph._edges.collect_schema()
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_consecutive_node_filters_skip_unused_edge_cast(parquet_graph, engine) -> None:
+    graph = _lazy_graph(parquet_graph)
+    edges = graph._edges.with_row_index("eid").with_columns(pl.col("rel").cast(pl.Int64))
+    result = graph.edges(edges, "s", "d", edge="eid").gfql(
+        [n({"kind": "post"}), n({"score": -1})], engine=engine,
+    )
+    assert result._nodes.height == result._edges.height == 0
+    assert result._edges.schema == edges.collect_schema()
+    assert (result._node, result._source, result._destination, result._edge) == ("id", "s", "d", "eid")
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+def test_consecutive_node_filters_before_hop_keep_edges(parquet_graph, monkeypatch, engine) -> None:
+    graph = _lazy_graph(parquet_graph)
+    edge_collects = _spy_edge_scan_collects(monkeypatch)
+    result = graph.gfql([n({"kind": "post"}), n({"score": 1}), e_forward(), n()], engine=engine)
+
+    assert edge_collects
+    assert result._edges.rows() == [(0, 1, "F"), (0, 2, "F")]
+
+
+@pytest.mark.parametrize("engine", ENGINES)
+@pytest.mark.parametrize("source,edge_id,error", [
+    ("s", "__gfql___gfql_eorder___0__", pl.exceptions.ColumnNotFoundError),
+    ("s", None, pl.exceptions.DuplicateError),
+    ("s", "*", pl.exceptions.InvalidOperationError),
+    ("*", "__gfql_edge_index__", pl.exceptions.InvalidOperationError),
+])
+def test_consecutive_node_filters_keep_binding_errors(parquet_graph, engine, source, edge_id, error) -> None:
+    # A missing ID masked by the sort column, a generated ID collision, and Polars selectors.
+    graph = _lazy_graph(parquet_graph)
+    edges = graph._edges.with_columns(pl.lit(1).alias("__gfql_edge_index__"), pl.col("s").alias("*"))
+    with pytest.raises((error, NotImplementedError)) as exc:
+        graph.edges(edges, source, "d", edge=edge_id).gfql([n(), n()], engine=engine)
+    if isinstance(exc.value, NotImplementedError):
+        assert engine == "polars-gpu" and isinstance(exc.value.__cause__, error)

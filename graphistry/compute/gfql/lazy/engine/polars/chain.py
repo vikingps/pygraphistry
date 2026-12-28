@@ -1606,6 +1606,13 @@ def _chain_traversal_polars(self: Plottable, ops, start_nodes: Optional[Any] = N
         # Traversal's endpoint combine applies set semantics only when edges exist.
         return _exec(ops[0], g, start_nodes, None)
     g, _endpoint_restore = _align_edge_endpoints(g, g._node, g._source, g._destination)
+    if all(isinstance(op, ASTNode) for op in ops):
+        # A known-empty frame skips both the source scan and the per-step endpoint joins.
+        schema = g._edges.collect_schema()
+        keys = (g._source, g._destination, g._edge)
+        if all(isinstance(k, str) and k in schema and pl.col(k).meta.is_column() for k in keys if k is not None):
+            g = g.edges(pl.DataFrame(schema=schema) if is_lazy(g._edges) else g._edges.clear())
+
     if g._edge is None:
         EID = "__gfql_edge_index__"
         pre_index_edges = g._edges

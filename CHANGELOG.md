@@ -8,6 +8,10 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ## [Development]
 <!-- Do Not Erase This Section - Used for tracking unreleased changes -->
 
+### Performance
+
+- **GFQL consecutive node filters on Polars** (#2848) now build the empty edge result from the schema. For example, `g.gfql([n({"kind": "post"}), n({"score": 1})], engine="polars")` with explicit nodes no longer reads lazy edge values during reconstruction.
+
 ## [0.63.1] - 2026-12-28
 
 ### Performance
